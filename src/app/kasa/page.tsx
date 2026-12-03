@@ -6,7 +6,7 @@ import type { Market } from "@/lib/model";
 import { tz } from "@/lib/useDay";
 import MyBets from "@/components/MyBets";
 
-// Sanal kasa simülasyonu: gerçek para yok. Son 30 günün Top 10 önerileri, her maçtan önceki
+// Sanal kasa simülasyonu: gerçek para yok. 3 Aralık'tan beri Top 10 önerileri, her maçtan önceki
 // veriyle hesaplanmış ve gerçek sonuçlarıyla oynanmış gibi kasa hareketi çıkarılır.
 
 interface Settings {
@@ -19,8 +19,8 @@ interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  start: 5000,
-  target: 7500,
+  start: 8031,
+  target: 12000,
   stakePct: 5,
   perDay: 3,
   minConf: 70,
@@ -28,7 +28,8 @@ const DEFAULTS: Settings = {
   odds: { over15: 1.3, over25: 1.85 },
 };
 
-const KEY = "tahmin:kasa:v1";
+// v2: 3 Aralık'ta sıfırlandı, 8.031 ₺ ile başladı
+const KEY = "tahmin:kasa:v2";
 
 function load(): Settings {
   try {
@@ -128,8 +129,8 @@ export default function Kasa() {
       <div className="hero">
         <h1>Kasa</h1>
         <p>
-          Üstte oynadığın maçları kaydedip kasanı takip edebilirsin. Alttaki simülasyon ise gerçek para olmadan,
-          algoritmanın son 30 gündeki Top önerilerine her gün kasanın belli bir
+          Üstte oynadığın maçları kaydedip kasanı takip edebilirsin. Alttaki simülasyon 3 Aralık’tan itibaren,
+          gerçek para olmadan, algoritmanın Top önerilerine her gün kasanın belli bir
           yüzdesiyle basılsaydı kasa nereye giderdi, gerçek maç sonuçlarıyla gösterir.
         </p>
       </div>
@@ -139,8 +140,8 @@ export default function Kasa() {
       <section className="league">
         <h2><span>Simülasyon ayarları</span></h2>
         <div className="kform">
-          <label>Başlangıç kasası (₺)<input type="number" value={s.start} onChange={(e) => set({ start: num(e.target.value, 5000) })} /></label>
-          <label>Hedef (₺)<input type="number" value={s.target} onChange={(e) => set({ target: num(e.target.value, 7500) })} /></label>
+          <label>Başlangıç kasası (₺)<input type="number" value={s.start} onChange={(e) => set({ start: num(e.target.value, 8031) })} /></label>
+          <label>Hedef (₺)<input type="number" value={s.target} onChange={(e) => set({ target: num(e.target.value, 12000) })} /></label>
           <label>Maç başı basış (kasanın %)<input type="number" min={1} max={100} value={s.stakePct} onChange={(e) => set({ stakePct: num(e.target.value, 5) })} /></label>
           <label>Günde kaç maç<input type="number" min={1} max={10} value={s.perDay} onChange={(e) => set({ perDay: num(e.target.value, 3) })} /></label>
           <label>En az güven (%)<input type="number" min={0} max={100} value={s.minConf} onChange={(e) => set({ minConf: num(e.target.value, 70) })} /></label>
@@ -154,7 +155,7 @@ export default function Kasa() {
       </section>
 
       {!k || !mine || !p25 ? (
-        <div className="empty">Son 30 gün hesaplanıyor… (ilk açılış 1 dakika sürebilir)</div>
+        <div className="empty">Hesaplanıyor…</div>
       ) : (
         <>
           <div className="tiles">

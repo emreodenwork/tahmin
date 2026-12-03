@@ -187,6 +187,14 @@ export default function MyBets() {
             </span>
           </div>
         ))}
+        {book.bets.length > 0 && (
+          <button
+            className="chip"
+            onClick={() => window.confirm("Bütün kayıtlar silinsin mi?") && setBook((b) => ({ ...b, bets: [] }))}
+          >
+            Defteri sıfırla
+          </button>
+        )}
         <p className="disclaimer">
           Kayıtlar sadece bu tarayıcıda durur. Maç bitince sonuç otomatik işlenir. Algoritma eğlence içindir,
           bahis tavsiyesi değildir; kaybetmeyi göze alamayacağın tutarla oynama.

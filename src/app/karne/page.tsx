@@ -42,19 +42,20 @@ export default function Karne() {
   }, []);
 
   if (err) return <div className="empty">{err}</div>;
-  if (!k) return <div className="empty">Son 30 günün maçları yeniden hesaplanıyor… (ilk açılış 1 dakika sürebilir)</div>;
+  if (!k) return <div className="empty">Karne hesaplanıyor…</div>;
 
   return (
     <>
       <div className="hero">
         <h1>Başarı karnesi</h1>
         <p>
-          Son {k.days} günün ({fmt(k.from)} – {fmt(k.to)}) maçları, her maçtan <b>önceki</b> veriyle yeniden
-          değerlendirildi. Algoritma o gün önerseydi ne kadar tutardı, onu gösterir.
+          Karne {fmt(k.from)} tarihinden başladı ({k.days} gün). Her günün Top 10 önerisi maç bittikçe buraya
+          işlenir. Algoritmanın gerçekten ne kadar tuttuğunu gösterir.
         </p>
       </div>
       {k.demo && <div className="note">Örnek veri gösteriliyor.</div>}
       {k.notes.map((n) => <div key={n} className="note">{n}</div>)}
+      {k.top10.n === 0 && <div className="note">Henüz biten öneri yok. Bugünün maçları bittikçe karne dolacak.</div>}
 
       <div className="tiles">
         <div className="tile"><small>Günlük Top 10</small><b>%{pct(k.top10)}</b><small>{k.top10.hit}/{k.top10.n} tuttu</small></div>

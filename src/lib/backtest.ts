@@ -1,6 +1,6 @@
 import type { Match } from "./types";
 import { addDays, localDay, localHour, DAY_START_HOUR } from "./dates";
-import { analyze, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
+import { analyze, getMatches, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
 import { demo } from "./providers/demo";
 import { ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
@@ -43,9 +43,15 @@ const add = (t: Tally, ok: boolean) => {
   if (ok) t.hit++;
 };
 
-export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
+/** Karne ve kasa bu günden itibaren sayılır (EMRE: "verileri sıfırla, bugünkü maçlarla başlasın") */
+export const TRACK_START = "2026-12-03";
+
+export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   const today = localDay(new Date(), tz);
-  const dates = Array.from({ length: days }, (_, i) => addDays(today, -(i + 1)));
+  // Bugün dahil, en eski TRACK_START; yeniden eskiye
+  const dates: string[] = [];
+  for (let d = today; d >= TRACK_START && dates.length < maxDays; d = addDays(d, -1)) dates.push(d);
+  const days = dates.length;
   const demoMode =
     process.env.DEMO === "1" ||
     !(process.env.FOOTBALL_DATA_KEY || process.env.API_FOOTBALL_KEY || process.env.THESPORTSDB_ENABLED !== "0");
@@ -55,7 +61,7 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
   const dayMatches = new Map<string, Match[]>();
   if (demoMode) {
     for (const d of dates) {
-      const ms = (await demo.getMatches(d, tz)).filter((m) => m.status === "FINISHED");
+      const ms = (await demo.getMatches(d, tz)).filter((m) => d === today || m.status === "FINISHED");
       dayMatches.set(d, ms);
       const r = await demo.getRecentPool!(d, ms);
       pool.push(...r.pool);
@@ -73,13 +79,21 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
       // Aynı maç iki kaynakta varsa bir kez say
       if (!list.some((x) => x.utcDate === m.utcDate && (x.home === m.home || x.away === m.away))) list.push(m);
     }
+    // Bugün: sıralama ana sayfadaki gibi günün bütün maçlarıyla yapılır, sadece bitenler sayılır
+    if (dates.includes(today)) {
+      try {
+        dayMatches.set(today, (await getMatches(today, tz)).matches.filter((m) => m.status !== "POSTPONED"));
+      } catch {
+        /* havuzdaki bitenlerle devam */
+      }
+    }
   }
 
   const byName = nameIndex(pool);
   const res: KarneResult = {
     days,
-    from: dates[dates.length - 1],
-    to: dates[0],
+    from: dates[dates.length - 1] ?? today,
+    to: dates[0] ?? today,
     top10: { n: 0, hit: 0 },
     allRecs: { n: 0, hit: 0 },
     byMarket: [],
