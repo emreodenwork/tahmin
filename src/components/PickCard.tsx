@@ -36,16 +36,17 @@ export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank
 
   return (
     <article className={`pcard ${tone} ${featured ? "featured" : ""}`}>
-      {featured && (
-        <span className="sticker" title="Günün en yüksek güvenli 2 önerisinden biri">
-          ★ Önerilen
-        </span>
-      )}
       <div className="pc-top">
         <span className="pc-rank">{rank}</span>
         <div className="pc-teams">
-          <b>{m.home}</b>
-          <b>{m.away}</b>
+          <div className="pc-title">
+            <b>{m.home} - {m.away}</b>
+            {featured && (
+              <span className="sticker" title="Günün en yüksek güvenli 2 önerisinden biri">
+                ★ Önerilen
+              </span>
+            )}
+          </div>
           <small>
             {m.status === "LIVE" ? <span className="live">● CANLI</span> : time} · {m.competition}
             {m.status === "FINISHED" && <> · MS <b>{m.homeScore}-{m.awayScore}</b></>}
