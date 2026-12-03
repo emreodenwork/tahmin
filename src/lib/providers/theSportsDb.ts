@@ -129,8 +129,9 @@ export const theSportsDb: Provider = {
       .filter((e) => localDay(toIso(e), tz) === date)
       .map(toMatch);
   },
-  async getRecentPool(date, today) {
-    // Lig başına son 5 hafta (round) tek tek çekilir. Geçmiş haftalar değişmediği için 24 saat önbellekte.
+  async getRecentPool(date, today, opts) {
+    const weeks = Math.min(20, Math.ceil((opts?.historyDays ?? 90) / 7));
+    // Lig başına son haftalar (round) tek tek çekilir. Geçmiş haftalar değişmediği için 24 saat önbellekte.
     const season = seasonOf(date);
     const ids = new Set(today.filter((m) => m.source === "TheSportsDB").map((m) => m.leagueId));
     const notes: string[] = [];
@@ -150,9 +151,10 @@ export const theSportsDb: Provider = {
         round = last ? last + 1 : 0;
       }
       if (!round) continue;
-      for (let r = round - 1; r >= Math.max(1, round - 5); r--) {
+      for (let r = round - 1; r >= Math.max(1, round - weeks); r--) {
         try {
-          const ev = await events(`eventsround.php?id=${l}&r=${r}&s=${season}`, 24 * 3600);
+          // Bitmiş haftalar değişmez: son 2 hafta 1 gün, öncekiler 7 gün önbellekte
+          const ev = await events(`eventsround.php?id=${l}&r=${r}&s=${season}`, r >= round - 2 ? 24 * 3600 : 7 * 24 * 3600);
           pool.push(...ev.map(toMatch));
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);

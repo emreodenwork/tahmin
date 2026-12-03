@@ -44,7 +44,12 @@ export default function Matches() {
     };
   }, [date]);
 
-  const hitsById = useMemo(() => new Map((hl?.picks ?? []).filter((p) => p.hits.length).map((p) => [p.matchId, p.hits])), [hl]);
+  const hitsById = useMemo(() => new Map(
+        (hl?.picks ?? []).map((p) => [
+          p.matchId,
+          [{ id: p.rec.id, short: p.rec.label, label: p.rec.label, confidence: p.rec.confidence, reasons: p.rec.reasons }, ...p.hits],
+        ]),
+      ), [hl]);
 
   useEffect(() => {
     if (!date) return;

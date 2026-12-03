@@ -4,7 +4,8 @@ import { footballData } from "./providers/footballData";
 import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
 import { demo } from "./providers/demo";
-import { evaluate, goalIndex, avgGoals, recommend, type Pick, type Recommendation } from "./rules";
+import { goalIndex, avgGoals, evaluate as evaluateRules, type Pick } from "./rules";
+import { leagueContext, predictMarkets, side, toForm, toHit, MARKET_LABEL, type LeagueCtx, type Market, type Side } from "./model";
 
 // Öncelik sırası: aynı maç birden çok kaynakta varsa ilk kaynaktaki kayıt kalır.
 // TheSportsDB, API-Football'dan önce: Süper Lig ve Avrupa kupalarında son 5 maç verisi
@@ -80,16 +81,27 @@ export async function getMatchDetail(id: string) {
   return provider.getDetail(id.slice(i + 1));
 }
 
+export interface Recommendation {
+  id: Market;
+  label: string;
+  /** 0–100 */
+  confidence: number;
+  reasons: string[];
+}
+
 export interface HighlightPick extends Pick {
   match: Match;
-  /** Kural sıralaması: en yüksek güven + birden fazla kural bonusu (kural yoksa 0) */
-  score: number;
   /** Bol gol endeksi 0–100 */
   goalIndex: number;
-  /** Son 5 maçlarda maç başı toplam gol ortalaması */
+  /** Kullanılan maçlarda maç başı toplam gol ortalaması */
   avgGoals: number;
   /** Algoritmanın ana önerisi ve güveni; sıralama buna göre */
   rec: Recommendation;
+  league: LeagueCtx | null;
+  /** Ev sahibi iç saha / deplasman dış saha maçlarıyla mı değerlendirildi */
+  venueOnly: { home: boolean; away: boolean };
+  /** Eski kural seti (son 5 maç) — maç listesindeki rozetler için */
+  rules: Pick["hits"];
 }
 
 export interface HighlightsResult {
@@ -99,16 +111,74 @@ export interface HighlightsResult {
   notes: string[];
 }
 
-/** Günün tüm maçlarını kural setinden geçirir, en güçlüden zayıfa sıralar */
-export async function getHighlights(date: string, tz: string): Promise<HighlightsResult> {
-  const day = await getMatches(date, tz);
-  const notes = [...day.errors];
-  const providers = day.demo ? [demo] : PROVIDERS.filter((p) => p.enabled());
-  const pools = await Promise.allSettled(
-    providers.map((p) => (p.getRecentPool ? p.getRecentPool(date, day.matches) : Promise.resolve({ pool: [], notes: [] }))),
+const SIGNAL_MIN = 70;
+const OVER25_MIN = 60;
+
+/** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
+export function analyze(m: Match, allPool: Match[], byName?: (n: string) => string | undefined): HighlightPick | null {
+  // Takım kimlikleri kaynağa özel: kimlikle arıyorsak sadece aynı kaynağın maçlarına bak
+  const pool = m.homeId || m.awayId ? allPool.filter((x) => x.source === m.source) : allPool;
+  let h = side(m.home, m.homeId, "home", pool, m.utcDate);
+  let a = side(m.away, m.awayId, "away", pool, m.utcDate);
+  // Türkiye maçlarında (ör. Türkiye Kupası) başka kaynaktaki veriyle takım adından eşleştir
+  if ((!h || !a) && byName && /turkey|türkiye/i.test(m.country ?? "") && !YOUTH.test(m.home) && !YOUTH.test(m.away)) {
+    const hn = byName(m.home);
+    const an = byName(m.away);
+    if (hn && an) {
+      h = side(hn, undefined, "home", allPool, m.utcDate);
+      a = side(an, undefined, "away", allPool, m.utcDate);
+      if (h) h = { ...h, name: m.home };
+      if (a) a = { ...a, name: m.away };
+    }
+  }
+  if (!h || !a) return null;
+  const league = leagueContext(m, pool);
+  const preds = predictMarkets(h, a, league);
+  const o25 = preds.find((p) => p.market === "over25");
+  const o15 = preds.find((p) => p.market === "over15");
+  const main = o25 && o25.confidence >= OVER25_MIN ? o25 : o15 ?? o25;
+  if (!main) return null;
+  const signals = preds
+    .filter((p) => p.market !== main.market && !(main.market === "over25" && p.market === "over15") && p.confidence >= SIGNAL_MIN)
+    .sort((x, y) => y.confidence - x.confidence)
+    .map(toHit);
+  const hf = toForm(h);
+  const af = toForm(a);
+  const rules = evaluateRules({ ...m, home: h.name, away: a.name }, [...h.list, ...a.list].map((x) => x))?.hits ?? [];
+  return {
+    matchId: m.id,
+    match: m,
+    hits: signals,
+    rules,
+    home: hf,
+    away: af,
+    goalIndex: goalIndex(hf, af),
+    avgGoals: Math.round(avgGoals(hf, af) * 10) / 10,
+    rec: { id: main.market, label: MARKET_LABEL[main.market].short, confidence: main.confidence, reasons: main.reasons },
+    league,
+    venueOnly: { home: h.venueOnly, away: a.venueOnly },
+  };
+}
+
+export function sortPicks(picks: HighlightPick[]) {
+  // En güvenliden en güvensize; eşitlikte 2.5 üst önerisi ve bol gol endeksi öne geçer
+  return picks.sort(
+    (a, b) =>
+      b.rec.confidence - a.rec.confidence ||
+      Number(b.rec.id === "over25") - Number(a.rec.id === "over25") ||
+      b.goalIndex - a.goalIndex,
+  );
+}
+
+/** Aktif kaynaklardan geçmiş maç havuzunu toplar */
+export async function loadPool(date: string, today: Match[], demoMode: boolean, opts?: { historyDays?: number; always?: boolean }) {
+  const providers = demoMode ? [demo] : PROVIDERS.filter((p) => p.enabled());
+  const results = await Promise.allSettled(
+    providers.map((p) => (p.getRecentPool ? p.getRecentPool(date, today, opts) : Promise.resolve({ pool: [], notes: [] }))),
   );
   const pool: Match[] = [];
-  pools.forEach((r, i) => {
+  const notes: string[] = [];
+  results.forEach((r, i) => {
     if (r.status === "fulfilled") {
       pool.push(...r.value.pool);
       notes.push(...r.value.notes);
@@ -116,48 +186,31 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
       notes.push(`${providers[i].name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
     }
   });
+  return { pool, notes };
+}
+
+/** Günün tüm maçlarını modelden geçirir, en güvenliden en güvensize sıralar */
+export async function getHighlights(date: string, tz: string): Promise<HighlightsResult> {
+  const day = await getMatches(date, tz);
+  const { pool, notes } = await loadPool(date, day.matches, day.demo);
+  notes.unshift(...day.errors);
   const byName = nameIndex(pool);
   const picks: HighlightPick[] = [];
   for (const m of day.matches) {
     if (m.status === "POSTPONED") continue;
-    // Önce kaynağın kendi takım kimlikleriyle, olmazsa takım adıyla diğer kaynakların verisinde ara
-    let p = evaluate(m, pool);
-    // Ad eşleştirmesi sadece Türkiye maçlarında (Türkiye Kupası vb.) ve altyapı/rezerv takımları hariç
-    if (!p && /turkey|türkiye/i.test(m.country ?? "") && !YOUTH.test(m.home) && !YOUTH.test(m.away)) {
-      const h = byName(m.home);
-      const a = byName(m.away);
-      if (h && a) {
-        p = evaluate({ ...m, home: h, away: a, homeId: undefined, awayId: undefined }, pool);
-        if (p) p = { ...p, home: { ...p.home, name: m.home }, away: { ...p.away, name: m.away }, hits: p.hits.map((x) => ({ ...x, reasons: x.reasons.map((r) => r.replace(h, m.home).replace(a, m.away)) })) };
-      }
-    }
-    if (!p) continue;
-    picks.push({
-      ...p,
-      match: m,
-      score: p.hits.length ? p.hits[0].confidence + (p.hits.length - 1) * 2 : 0,
-      goalIndex: goalIndex(p.home, p.away),
-      avgGoals: Math.round(avgGoals(p.home, p.away) * 10) / 10,
-      rec: recommend(p.home, p.away),
-    });
+    const p = analyze(m, pool, byName);
+    if (p) picks.push(p);
   }
-  const evaluated = picks.length;
-  // En güvenliden en güvensize; eşitlikte 2.5 üst önerisi ve bol gol endeksi öne geçer
-  picks.sort(
-    (a, b) =>
-      b.rec.confidence - a.rec.confidence ||
-      Number(b.rec.id === "over25") - Number(a.rec.id === "over25") ||
-      b.goalIndex - a.goalIndex,
-  );
+  sortPicks(picks);
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
     p.home = { ...p.home, matches: p.home.matches.map(slim) };
     p.away = { ...p.away, matches: p.away.matches.map(slim) };
   }
-  return { picks, scanned: day.matches.length, evaluated, notes };
+  return { picks, scanned: day.matches.length, evaluated: picks.length, notes };
 }
 
-function slim(m: Match): Match {
+export function slim(m: Match): Match {
   return {
     id: m.id,
     source: m.source,
@@ -168,6 +221,8 @@ function slim(m: Match): Match {
     away: m.away,
     homeScore: m.homeScore,
     awayScore: m.awayScore,
+    htHome: m.htHome,
+    htAway: m.htAway,
   };
 }
 
@@ -178,7 +233,7 @@ const YOUTH = /\b(u\d{2}|res\.?|reserves?|ii|b|women|kadın|w)\b/i;
  * "Gençlerbirliği" gibi farkları tolere eder; en az 5 harflik baştan ya da sondan eşleşme gerekir
  * ("Başakşehir" ↔ "İstanbul Başakşehir").
  */
-function nameIndex(pool: Match[]) {
+export function nameIndex(pool: Match[]) {
   const names = new Map<string, string>();
   for (const m of pool) {
     names.set(norm(m.home), m.home);
@@ -195,3 +250,5 @@ function nameIndex(pool: Match[]) {
     return cands.length === 1 ? names.get(cands[0]) : undefined;
   };
 }
+
+export type { Side };

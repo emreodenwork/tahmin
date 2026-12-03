@@ -1,0 +1,134 @@
+import type { Match } from "./types";
+import { addDays, localDay, localHour, DAY_START_HOUR } from "./dates";
+import { analyze, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
+import { demo } from "./providers/demo";
+import { ruleOutcome } from "./ruleOutcome";
+import { MARKET_LABEL, type Market } from "./model";
+
+// Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
+// önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
+
+export interface Tally {
+  n: number;
+  hit: number;
+}
+
+export interface KarneResult {
+  days: number;
+  from: string;
+  to: string;
+  top10: Tally;
+  allRecs: Tally;
+  byMarket: { market: Market; label: string; top10: Tally; all: Tally }[];
+  signals: { market: Market; label: string; all: Tally }[];
+  byBand: { band: string; all: Tally }[];
+  daily: { date: string; top10: Tally }[];
+  best: { date: string; text: string; ok: boolean }[];
+  notes: string[];
+  demo: boolean;
+}
+
+const BANDS: [number, number][] = [
+  [90, 101],
+  [80, 90],
+  [70, 80],
+  [60, 70],
+  [0, 60],
+];
+
+const add = (t: Tally, ok: boolean) => {
+  t.n++;
+  if (ok) t.hit++;
+};
+
+export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
+  const today = localDay(new Date(), tz);
+  const dates = Array.from({ length: days }, (_, i) => addDays(today, -(i + 1)));
+  const demoMode =
+    process.env.DEMO === "1" ||
+    !(process.env.FOOTBALL_DATA_KEY || process.env.API_FOOTBALL_KEY || process.env.THESPORTSDB_ENABLED !== "0");
+
+  let pool: Match[] = [];
+  let notes: string[] = [];
+  const dayMatches = new Map<string, Match[]>();
+  if (demoMode) {
+    for (const d of dates) {
+      const ms = (await demo.getMatches(d, tz)).filter((m) => m.status === "FINISHED");
+      dayMatches.set(d, ms);
+      const r = await demo.getRecentPool!(d, ms);
+      pool.push(...r.pool);
+    }
+  } else {
+    const r = await loadPool(today, [], false, { historyDays: days + 90, always: true });
+    pool = r.pool;
+    notes = r.notes;
+    for (const m of pool) {
+      if (m.status !== "FINISHED" || localHour(m.utcDate, tz) < DAY_START_HOUR) continue;
+      const d = localDay(m.utcDate, tz);
+      if (!dates.includes(d)) continue;
+      if (!dayMatches.has(d)) dayMatches.set(d, []);
+      const list = dayMatches.get(d)!;
+      // Aynı maç iki kaynakta varsa bir kez say
+      if (!list.some((x) => x.utcDate === m.utcDate && (x.home === m.home || x.away === m.away))) list.push(m);
+    }
+  }
+
+  const byName = nameIndex(pool);
+  const res: KarneResult = {
+    days,
+    from: dates[dates.length - 1],
+    to: dates[0],
+    top10: { n: 0, hit: 0 },
+    allRecs: { n: 0, hit: 0 },
+    byMarket: [],
+    signals: [],
+    byBand: BANDS.map(([lo, hi]) => ({ band: hi > 100 ? `%${lo}+` : lo === 0 ? `%60 altı` : `%${lo}–${hi - 1}`, all: { n: 0, hit: 0 } })),
+    daily: [],
+    best: [],
+    notes,
+    demo: demoMode,
+  };
+  const marketMap = new Map<Market, { top10: Tally; all: Tally }>();
+  const signalMap = new Map<Market, Tally>();
+  const mk = (k: Market) => {
+    if (!marketMap.has(k)) marketMap.set(k, { top10: { n: 0, hit: 0 }, all: { n: 0, hit: 0 } });
+    return marketMap.get(k)!;
+  };
+
+  for (const d of dates) {
+    const ms = dayMatches.get(d) ?? [];
+    const picks: HighlightPick[] = [];
+    for (const m of ms) {
+      const p = analyze(m, pool, byName);
+      if (p) picks.push(p);
+    }
+    sortPicks(picks);
+    const day: Tally = { n: 0, hit: 0 };
+    picks.forEach((p, i) => {
+      const ok = ruleOutcome(p.rec.id, p.match);
+      if (ok != null) {
+        add(res.allRecs, ok);
+        add(mk(p.rec.id).all, ok);
+        const band = res.byBand[BANDS.findIndex(([lo, hi]) => p.rec.confidence >= lo && p.rec.confidence < hi)];
+        if (band) add(band.all, ok);
+        if (i < 10) {
+          add(res.top10, ok);
+          add(mk(p.rec.id).top10, ok);
+          add(day, ok);
+        }
+        if (i === 0) res.best.push({ date: d, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} %${p.rec.confidence} (MS ${p.match.homeScore}-${p.match.awayScore})`, ok });
+      }
+      for (const h of p.hits) {
+        const o = ruleOutcome(h.id, p.match);
+        if (o == null) continue;
+        const k = h.id as Market;
+        if (!signalMap.has(k)) signalMap.set(k, { n: 0, hit: 0 });
+        add(signalMap.get(k)!, o);
+      }
+    });
+    if (day.n) res.daily.push({ date: d, top10: day });
+  }
+  res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
+  res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));
+  return res;
+}

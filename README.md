@@ -4,7 +4,13 @@ Keyiflik futbol skor tahmini uygulaması. Bahis yok, giriş yok; tahminler taray
 
 ## Özellikler
 
-- **Öneriler (ana sayfa):** Günün tüm maçlarını tarar, iki takımın son 5 maçına bakar ve Top 10 öneriyi sıralar.
+- **Öneriler (ana sayfa):** Günün 10:00–24:00 maçlarını tarar ve Top 10 öneriyi en güvenliden sıralar.
+  - Model (`src/lib/model.ts`): ev sahibinin iç saha, deplasmanın dış saha maçları; son 3 maç %70 + son 10 maç %30;
+    lig ortalaması %15 ağırlıkla. Pazarlar: 2.5 üst, 1.5 üst, KG var, ilk yarı 0.5 üst (football-data), takım 1.5 üst.
+- **Başarı karnesi (/karne):** Son 30 günün maçlarını, her maçtan önceki veriyle yeniden değerlendirir; güven aralığı,
+  öneri tipi ve gün bazında tutma oranları. Sunucuda kayıt gerektirmez.
+- **Telegram bildirimi:** `vercel.json` içindeki cron her gün 07:00 UTC (10:00 İstanbul) Top 3'ü gönderir
+  (`TELEGRAM_BOT_TOKEN`).
   - *Bol gol* sıralaması: 2.5 üst oranı (%50), karşılıklı gol oranı (%25), maç başı gol ortalaması (%25).
   - *Tüm kurallar*: 2.5 üst, 1.5 üst, 2.5 alt, KG var, ev sahibi / deplasman formu. Her kural gerekçesini ve sayılarını gösterir;
     maç bitince tutup tutmadığı işaretlenir. Kurallar `src/lib/rules.ts` içinde, yeni kural eklemek kolay.

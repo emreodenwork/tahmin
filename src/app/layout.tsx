@@ -19,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav>
               <Link href="/">Öneriler</Link>
               <Link href="/maclar">Maçlar</Link>
+              <Link href="/karne">Karne</Link>
               <Link href="/istatistik">Tahminlerim</Link>
             </nav>
           </div>

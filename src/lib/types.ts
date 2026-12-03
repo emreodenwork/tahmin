@@ -20,6 +20,9 @@ export interface Match {
   awayLogo?: string;
   homeScore: number | null;
   awayScore: number | null;
+  /** İlk yarı skoru (kaynak veriyorsa) */
+  htHome?: number | null;
+  htAway?: number | null;
 }
 
 export interface Provider {
@@ -34,7 +37,11 @@ export interface Provider {
    * Günün maçlarındaki takımların son maçlarını hesaplamak için, az istekle toplanmış
    * bitmiş maç havuzu. Takım başına istek atmak yerine toplu çekilir.
    */
-  getRecentPool?(date: string, today: Match[]): Promise<{ pool: Match[]; notes: string[] }>;
+  getRecentPool?(
+    date: string,
+    today: Match[],
+    opts?: { historyDays?: number; always?: boolean },
+  ): Promise<{ pool: Match[]; notes: string[] }>;
 }
 
 export interface MatchDetail {

@@ -6,6 +6,7 @@ import type { HighlightsResult } from "@/lib/matches";
 import DayBar from "@/components/DayBar";
 import PickCard from "@/components/PickCard";
 import { useDay, tz, today } from "@/lib/useDay";
+import { ruleOutcome } from "@/lib/ruleOutcome";
 
 export default function Picks() {
   const [date, setDate] = useDay();
@@ -38,10 +39,7 @@ export default function Picks() {
   }, [hl, past, showPlayed]);
 
   const done = list.filter((p) => p.match.status === "FINISHED");
-  const won = done.filter((p) => {
-    const t = (p.match.homeScore ?? 0) + (p.match.awayScore ?? 0);
-    return p.rec.id === "over25" ? t > 2.5 : t > 1.5;
-  }).length;
+  const won = done.filter((p) => ruleOutcome(p.rec.id, p.match) === true).length;
 
   return (
     <>
@@ -50,8 +48,9 @@ export default function Picks() {
       <div className="hero">
         <h1>Günün Top 10 önerisi</h1>
         <p>
-          Algoritma günün 10:00–24:00 arasındaki bütün maçlarını tarar, iki takımın son 5 maçına bakar ve
-          bol gol önerilerini en güvenliden en güvensize sıralar.
+          Algoritma günün 10:00–24:00 arasındaki bütün maçlarını tarar. Ev sahibinin iç saha, deplasman
+          takımının dış saha maçlarına bakar; son 3 maçı %70, son 10 maçı %30 ağırlıkla hesaplar ve lig
+          ortalamasını da katar. Bol gol önerilerini en güvenliden en güvensize sıralar.
         </p>
       </div>
 
@@ -84,8 +83,8 @@ export default function Picks() {
       )}
 
       <p className="disclaimer center-t">
-        Güven: önerinin iki takımın son 10 maçında (5+5) kaç kez gerçekleştiği. Eğlence için, bahis tavsiyesi
-        değildir. · <Link href="/maclar">Tüm maçlar ›</Link>
+        Güven = %85 takımlar (son 3 maç %70 + son 10 maç %30) + %15 lig ortalaması. Eğlence için, bahis
+        tavsiyesi değildir. · <Link href="/karne">Başarı karnesi ›</Link> · <Link href="/maclar">Tüm maçlar ›</Link>
       </p>
     </>
   );

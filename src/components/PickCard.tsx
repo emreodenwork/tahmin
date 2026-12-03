@@ -19,8 +19,8 @@ export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }
   const n = p.home.played + p.away.played;
   const conf = p.rec.confidence;
   const tone = conf >= 90 ? "hot" : conf >= 75 ? "warm" : "";
-  // Ana öneriyle aynı olmayan diğer tetiklenen kurallar
-  const extra = p.hits.filter((h) => h.id !== p.rec.id);
+  // Ana öneri dışında %70 ve üstü güvenli diğer pazarlar
+  const extra = p.hits;
 
   return (
     <article className={`pcard ${tone}`}>
@@ -47,6 +47,7 @@ export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }
       </div>
       <ul className="pc-reasons">{p.rec.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
 
+
       <div className="pc-stats">
         <span><b>{p.avgGoals.toFixed(1)}</b> ort. gol</span>
         <span><b>{p.home.over25 + p.away.over25}/{n}</b> 2.5 üst</span>
@@ -70,7 +71,7 @@ export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }
       )}
 
       <button className="pc-more" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? "Ayrıntıları gizle" : "Ayrıntılar ve son 5 maç"}
+        {open ? "Ayrıntıları gizle" : "Ayrıntılar ve son maçlar"}
       </button>
       {open && (
         <>
@@ -87,7 +88,9 @@ export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }
           <div className="why-form">
             {[p.home, p.away].map((t) => (
               <div key={t.name}>
-                <b>{t.name}</b> · {t.wins}G {t.draws}B {t.losses}M · gol {t.scored}-{t.conceded}
+                <b>{t.name}</b>
+                {(t === p.home ? p.venueOnly.home : p.venueOnly.away) && (t === p.home ? " (iç saha)" : " (deplasman)")} · son{" "}
+                {t.played}: {t.wins}G {t.draws}B {t.losses}M · gol {t.scored}-{t.conceded}
                 <div className="mini">
                   {t.matches.map((x) => {
                     const total = (x.homeScore ?? 0) + (x.awayScore ?? 0);

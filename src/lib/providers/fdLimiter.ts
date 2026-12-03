@@ -3,9 +3,9 @@
 //   X-Requests-Available-Minute  bu dakika kalan istek sayısı
 //   X-RequestCounter-Reset       sayaç sıfırlanana kadar kalan saniye
 // İstekleri sıraya koyar, kota bitince sıfırlanmayı bekler, 429 gelirse bir kez yeniden dener.
-// Sunucusuz ortamda (Vercel) uzun bekleyemeyeceğimiz için en fazla MAX_WAIT_MS beklenir.
+// Sunucusuz ortamda en fazla MAX_WAIT_MS beklenir (API rotalarında maxDuration = 60 sn).
 
-const MAX_WAIT_MS = 8_000;
+const MAX_WAIT_MS = 55_000;
 
 let available = Infinity;
 let resetAt = 0;
