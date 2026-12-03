@@ -33,6 +33,8 @@ export default function Home() {
   const [onlyMine, setOnlyMine] = useState(false);
   const preds = usePredictions();
 
+  // Bugünün tarihi tarayıcı saat dilimine bağlı, sunucuda bilinemez; hidrasyondan sonra ayarlanır
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDate(today()), []);
 
   useEffect(() => {
