@@ -145,7 +145,13 @@ export const theSportsDb: Provider = {
           const ev = await events(`eventsround.php?id=${l}&r=${r}&s=${season}`, 24 * 3600);
           pool.push(...ev.map(toMatch));
         } catch (e) {
-          notes.push(`TheSportsDB lig ${l} hafta ${r}: ${e instanceof Error ? e.message : e}`);
+          const msg = e instanceof Error ? e.message : String(e);
+          const name = l === "4339" ? "Süper Lig" : l === "4481" ? "Avrupa Ligi" : l === "5071" ? "Konferans Ligi" : `Lig ${l}`;
+          notes.push(
+            msg.includes("429")
+              ? `${name} geçmiş verisi şu an alınamadı (ücretsiz kaynağın istek sınırı). Birkaç dakika sonra sayfayı yenile; alınan haftalar 24 saat saklanıyor.`
+              : `${name}: ${msg}`,
+          );
           break;
         }
       }
