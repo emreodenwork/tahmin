@@ -3,6 +3,7 @@ import { DAY_START_HOUR, localHour } from "./dates";
 import { footballData } from "./providers/footballData";
 import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
+import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
 import { goalIndex, avgGoals, evaluate as evaluateRules, type Pick } from "./rules";
 import { leagueContext, predictMarkets, side, toForm, toHit, MARKET_LABEL, type LeagueCtx, type Market, type Side } from "./model";
@@ -102,6 +103,8 @@ export interface HighlightPick extends Pick {
   venueOnly: { home: boolean; away: boolean };
   /** Eski kural seti (son 5 maç) — maç listesindeki rozetler için */
   rules: Pick["hits"];
+  /** Piyasa oranı (API-Football, sadece Top öneriler ve yakın günler) */
+  odds?: { bookmaker: string; rec?: number; values: Odds };
 }
 
 export interface HighlightsResult {
@@ -202,6 +205,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
     if (p) picks.push(p);
   }
   sortPicks(picks);
+  await attachOdds(date, tz, picks.slice(0, ODDS_TOP), notes);
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
     p.home = { ...p.home, matches: p.home.matches.map(slim) };
@@ -252,3 +256,38 @@ export function nameIndex(pool: Match[]) {
 }
 
 export type { Side };
+
+const ODDS_TOP = 5;
+
+/**
+ * Top önerilere piyasa oranı ekler. Maçlar farklı kaynaklardan geldiği için API-Football'daki
+ * karşılığı başlama saati ve takım adıyla bulunur. Ücretsiz paket sadece dün/bugün/yarın verir.
+ */
+async function attachOdds(date: string, tz: string, picks: HighlightPick[], notes: string[]) {
+  if (!apiFootball.enabled() || !picks.length) return;
+  let af: Match[];
+  try {
+    af = await apiFootball.getMatches(date, tz);
+  } catch {
+    return;
+  }
+  if (!af.length) return;
+  const index = new Map<string, Match>();
+  for (const m of af) for (const k of dedupeKeys(m)) index.set(k, m);
+  let failed = false;
+  await Promise.all(
+    picks.map(async (p) => {
+      const m = p.match.source === "API-Football" ? p.match : dedupeKeys(p.match).map((k) => index.get(k)).find(Boolean);
+      if (!m) return;
+      try {
+        const o = await getOdds(m.id.replace(/^af:/, ""));
+        if (!o) return;
+        const rec = o[p.rec.id as keyof Odds] as number | undefined;
+        p.odds = { bookmaker: o.bookmaker, rec, values: o };
+      } catch (e) {
+        if (!failed) notes.push(`Oranlar alınamadı: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200));
+        failed = true;
+      }
+    }),
+  );
+}

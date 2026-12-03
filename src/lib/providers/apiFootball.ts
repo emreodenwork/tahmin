@@ -75,7 +75,8 @@ export const apiFootball: Provider = {
     const near = Math.abs(Date.parse(date) - Date.parse(todayStr)) <= 86_400_000;
     if (!near && process.env.API_FOOTBALL_PAID !== "1") return [];
     // Günlük 100 istek sınırı: liste 15 dk önbellekte
-    const ttl = 900;
+    // Günde 100 istek: liste 1 saat önbellekte
+    const ttl = 3600;
     const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", ttl);
     return list.map(toMatch);
   },
@@ -137,3 +138,45 @@ export const apiFootball: Provider = {
     };
   },
 };
+
+// ---- Oranlar ----
+// API-Football /odds uç noktası. Maç başına tek istek, 12 saat önbellek; sadece Top öneriler için çağrılır.
+// Bahis tipleri: 5 = Goals Over/Under, 8 = Both Teams Score, 6 = Goals Over/Under First Half.
+
+interface AfOddsResp {
+  response: {
+    bookmakers: { id: number; name: string; bets: { id: number; name: string; values: { value: string; odd: string }[] }[] }[];
+  }[];
+}
+
+export interface Odds {
+  bookmaker: string;
+  over15?: number;
+  over25?: number;
+  btts?: number;
+  ht05?: number;
+}
+
+export async function getOdds(fixtureId: string): Promise<Odds | null> {
+  const bm = process.env.API_FOOTBALL_BOOKMAKER || "8"; // 8 = Bet365
+  const res = await fetch(`${BASE}/odds?fixture=${fixtureId}&bookmaker=${bm}`, {
+    headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY! },
+    next: { revalidate: 12 * 3600 },
+  });
+  if (!res.ok) throw new Error(`API-Football odds ${res.status}`);
+  const j = (await res.json()) as AfOddsResp & { errors?: unknown };
+  if (j.errors && Object.keys(j.errors as object).length) throw new Error(`API-Football odds: ${JSON.stringify(j.errors)}`);
+  const b = j.response?.[0]?.bookmakers?.[0];
+  if (!b) return null;
+  const val = (betId: number, v: string) => {
+    const odd = b.bets.find((x) => x.id === betId)?.values.find((x) => x.value === v)?.odd;
+    return odd ? Number(odd) : undefined;
+  };
+  return {
+    bookmaker: b.name,
+    over15: val(5, "Over 1.5"),
+    over25: val(5, "Over 2.5"),
+    btts: val(8, "Yes"),
+    ht05: val(6, "Over 0.5"),
+  };
+}
