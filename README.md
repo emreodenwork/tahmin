@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tahmin
 
-## Getting Started
+Keyiflik futbol skor tahmini uygulaması. Bahis yok, giriş yok; tahminler tarayıcında saklanır.
 
-First, run the development server:
+## Özellikler
+
+- Günlük maç listesi (Dün / Bugün / Yarın, takvimden gün seçme, takım/lig arama)
+- Her maça skor tahmini; maç başlayınca tahmin kilitlenir
+- Canlı skorlar: canlı maç varken liste 30 sn'de bir, detay sayfası 30 sn'de bir yenilenir
+- Maç bitince otomatik puanlama: tam skor **3**, doğru sonuç **1** puan
+- Maç detayı: iki takımın aralarındaki maçlar, her takımın son 10 maçı, form (G/B/M),
+  gol ortalamaları, gol yemediği maç, KG var, 2,5 üst karşılaştırması
+- İstatistiklerim sayfası: toplam puan, tam skor sayısı, isabet oranı, geçmiş
+
+## Kurulum
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # anahtarları doldur
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Anahtar girmezsen uygulama örnek (demo) veriyle açılır.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Veri kaynakları
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Kaynak | Ücretsiz paket | Kapsam | Anahtar |
+|---|---|---|---|
+| [football-data.org](https://www.football-data.org/client/register) | 10 istek/dk | Büyük 5 lig, Şampiyonlar Ligi, Dünya Kupası, EURO vb. 12 müsabaka (Süper Lig yok) | `FOOTBALL_DATA_KEY` |
+| [API-Football](https://dashboard.api-football.com/register) | Günde 100 istek | 1.200+ lig, Süper Lig dahil | `API_FOOTBALL_KEY` |
+| [TheSportsDB](https://www.thesportsdb.com) | Anahtarsız | Süper Lig dahil, gönüllü verisi; takım başına son 5 maç | `THESPORTSDB_ENABLED=1` |
 
-## Learn More
+Birden fazla kaynak açıksa aynı maç bir kez gösterilir (öncelik: football-data.org, API-Football, TheSportsDB).
+Tüm istekler sunucuda önbelleğe alınır, böylece ücretsiz limitlere takılmazsın.
 
-To learn more about Next.js, take a look at the following resources:
+Not: API-Football'ın ücretsiz paketinin güncel sezonu kapsayıp kapsamadığını anahtarla denemek gerekiyor.
+Kapsamıyorsa maç detayında bunu belirten bir not çıkar.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Yapı
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/providers/` her veri kaynağı için ayrı bağdaştırıcı (yeni kaynak eklemek kolay)
+- `src/lib/matches.ts` kaynakları birleştirir
+- `src/app/api/matches` günlük liste, `src/app/api/match/[id]` maç detayı
+- `src/lib/predictions.ts` tahminlerin tarayıcıda saklanması

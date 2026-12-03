@@ -1,0 +1,96 @@
+import type { Match, MatchStatus, Provider } from "../types";
+
+// https://www.api-football.com — 1.200+ lig, ücretsiz pakette günde 100 istek.
+// Tek istekte o günün dünyadaki tüm maçlarını döner, sonuç önbellekte tutulur.
+const BASE = "https://v3.football.api-sports.io";
+
+interface AfFixture {
+  fixture: { id: number; date: string; status: { short: string } };
+  league: { name: string; country: string };
+  teams: {
+    home: { id: number; name: string; logo?: string };
+    away: { id: number; name: string; logo?: string };
+  };
+  goals: { home: number | null; away: number | null };
+}
+
+function mapStatus(s: string): MatchStatus {
+  if (["FT", "AET", "PEN", "AWD", "WO"].includes(s)) return "FINISHED";
+  if (["1H", "HT", "2H", "ET", "BT", "P", "LIVE", "INT", "SUSP"].includes(s)) return "LIVE";
+  if (["PST", "CANC", "ABD"].includes(s)) return "POSTPONED";
+  return "SCHEDULED";
+}
+
+function toMatch(f: AfFixture): Match {
+  return {
+    id: `af:${f.fixture.id}`,
+    source: "API-Football",
+    competition: f.league.name,
+    country: f.league.country,
+    utcDate: new Date(f.fixture.date).toISOString(),
+    status: mapStatus(f.fixture.status.short),
+    home: f.teams.home.name,
+    away: f.teams.away.name,
+    homeId: String(f.teams.home.id),
+    awayId: String(f.teams.away.id),
+    homeLogo: f.teams.home.logo,
+    awayLogo: f.teams.away.logo,
+    homeScore: f.goals.home,
+    awayScore: f.goals.away,
+  };
+}
+
+async function get(params: string, path = "/fixtures", revalidate = 900): Promise<AfFixture[]> {
+  const res = await fetch(`${BASE}${path}?${params}`, {
+    headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY! },
+    next: { revalidate },
+  });
+  if (!res.ok) throw new Error(`API-Football ${res.status}`);
+  const data: { response: AfFixture[]; errors?: unknown } = await res.json();
+  if (data.errors && Object.keys(data.errors as object).length) {
+    throw new Error(`API-Football: ${JSON.stringify(data.errors)}`);
+  }
+  return data.response;
+}
+
+const finishedNewest = (list: AfFixture[]) =>
+  list
+    .map(toMatch)
+    .filter((m) => m.status === "FINISHED")
+    .sort((a, b) => b.utcDate.localeCompare(a.utcDate))
+    .slice(0, 10);
+
+export const apiFootball: Provider = {
+  name: "API-Football",
+  enabled: () => !!process.env.API_FOOTBALL_KEY,
+  async getMatches(date, tz) {
+    // Günlük 100 istek sınırı için gün listesi 5 dk önbellekte
+    const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", 300);
+    return list.map(toMatch);
+  },
+  async getDetail(id) {
+    const [f] = await get(`id=${id}`, "/fixtures", 60);
+    if (!f) throw new Error("Maç bulunamadı");
+    const match = toMatch(f);
+    const h = f.teams.home.id;
+    const a = f.teams.away.id;
+    const notes: string[] = [];
+    const safe = (p: Promise<AfFixture[]>, what: string) =>
+      p.catch((e) => {
+        notes.push(`${what} alınamadı (${e instanceof Error ? e.message : e}). Ücretsiz paket bu sezonu kapsamıyor olabilir.`);
+        return [] as AfFixture[];
+      });
+    const [h2h, homeLast, awayLast] = await Promise.all([
+      safe(get(`h2h=${h}-${a}&last=10`, "/fixtures/headtohead", 21600), "Aralarındaki maçlar"),
+      safe(get(`team=${h}&last=10`, "/fixtures", 21600), `${match.home} son maçları`),
+      safe(get(`team=${a}&last=10`, "/fixtures", 21600), `${match.away} son maçları`),
+    ]);
+    return {
+      match,
+      h2h: finishedNewest(h2h),
+      homeLast: finishedNewest(homeLast),
+      awayLast: finishedNewest(awayLast),
+      notes,
+    };
+  },
+};
