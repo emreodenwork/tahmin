@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { KarneResult, Tally } from "@/lib/backtest";
 import { tz } from "@/lib/useDay";
+import { loadSaved, markSaved, type SavedPick } from "@/lib/savedPicks";
+import { TRACK_START } from "@/lib/trackStart";
 
 const pct = (t: Tally) => (t.n ? Math.round((t.hit / t.n) * 100) : 0);
 
@@ -33,6 +35,9 @@ const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR",
 export default function Karne() {
   const [k, setK] = useState<KarneResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Record<string, SavedPick[]>>({});
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setSaved(loadSaved()), []);
 
   useEffect(() => {
     fetch(`/api/karne?tz=${encodeURIComponent(tz)}`)
@@ -40,6 +45,22 @@ export default function Karne() {
       .then(setK)
       .catch(() => setErr("Karne yüklenemedi"));
   }, []);
+
+  // Bu tarayıcıda kayıtlı olup sunucu karnesinde olmayan öneriler (kaynağı düşmüş maçlar)
+  const missing = k
+    ? Object.entries(saved)
+        .filter(([d]) => d >= TRACK_START)
+        .flatMap(([d, ps]) =>
+          ps
+            .filter((p) => !k.picksByDay.find((x) => x.date === d)?.picks.some((q) => q.text.startsWith(`${p.home} – ${p.away}`)))
+            .filter((p) => Date.parse(p.utcDate) < Date.now())
+            .map((p) => ({ d, p })),
+        )
+    : [];
+  const mark = (d: string, id: string, ok: boolean | undefined) => {
+    markSaved(d, id, ok);
+    setSaved(loadSaved());
+  };
 
   if (err) return <div className="empty">{err}</div>;
   if (!k) return <div className="empty">Karne hesaplanıyor…</div>;
@@ -90,6 +111,15 @@ export default function Karne() {
         <div className="kbox">
           {k.daily.map((d) => <Row key={d.date} label={fmt(d.date)} t={d.top10} />)}
         </div>
+        <div className="kbox">
+          {[...k.picksByDay].reverse().map((d) =>
+            d.picks.map((p) => (
+              <div key={d.date + p.text} className="kbest">
+                <span className={`hit-res ${p.ok ? "ok" : "no"}`}>{p.ok ? "✓" : "✗"}</span> <small>{fmt(d.date)}</small> {p.text} · %{p.confidence}
+              </div>
+            )),
+          )}
+        </div>
       </section>
 
       <section className="league">
@@ -102,6 +132,30 @@ export default function Karne() {
           ))}
         </div>
       </section>
+      {missing.length > 0 && (
+        <section className="league">
+          <h2><span>Kaynağı düşen öneriler</span></h2>
+          <div className="kbox">
+            <p className="disclaimer">
+              Bu öneriler sana gösterilmişti ama maç verisi artık gelmiyor. Sonucu elle işaretleyebilirsin; sadece bu
+              tarayıcıda saklanır.
+            </p>
+            {missing.map(({ d, p }) => (
+              <div key={d + p.matchId} className="kbest">
+                <span className={`hit-res ${p.ok === true ? "ok" : p.ok === false ? "no" : "wait"}`}>
+                  {p.ok === true ? "✓" : p.ok === false ? "✗" : "?"}
+                </span>{" "}
+                <small>{fmt(d)}</small> {p.home} – {p.away}: {p.label} %{p.confidence}
+                {p.score && <> (MS {p.score})</>}{" "}
+                <span className="mb-act" style={{ display: "inline-flex" }}>
+                  <button onClick={() => mark(d, p.matchId, true)}>✓</button>
+                  <button onClick={() => mark(d, p.matchId, false)}>✗</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <p className="disclaimer center-t"><Link href="/">‹ Günün önerileri</Link></p>
     </>
   );

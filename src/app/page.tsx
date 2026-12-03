@@ -7,18 +7,28 @@ import DayBar from "@/components/DayBar";
 import PickCard from "@/components/PickCard";
 import { useDay, tz, today } from "@/lib/useDay";
 import { ruleOutcome } from "@/lib/ruleOutcome";
+import { savePicks } from "@/lib/savedPicks";
 
 export default function Picks() {
   const [date, setDate] = useDay();
   const [hl, setHl] = useState<HighlightsResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPlayed, setShowPlayed] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  // Oynanan maç varken skorlar ve Tuttu/Tutmadı dakikada bir yenilenir
+  const anyLive = !!hl?.picks.some((p) => p.match.status === "LIVE");
+  useEffect(() => {
+    if (!anyLive) return;
+    const t = setInterval(() => setTick((x) => x + 1), 60_000);
+    return () => clearInterval(t);
+  }, [anyLive]);
 
   useEffect(() => {
     if (!date) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
+    if (!tick) setLoading(true);
     fetch(`/api/highlights?date=${date}&tz=${encodeURIComponent(tz)}`)
       .then((r) => r.json())
       .then((j: HighlightsResult) => !cancelled && setHl(j))
@@ -27,7 +37,12 @@ export default function Picks() {
     return () => {
       cancelled = true;
     };
-  }, [date]);
+  }, [date, tick]);
+
+  // Görülen Top 10'u tarayıcıda sakla (kaynak sonradan düşse de karnede kalsın)
+  useEffect(() => {
+    if (hl && date && date <= today() && hl.picks.length) savePicks(date, hl.picks.slice(0, 10));
+  }, [hl, date]);
 
   // Geçmiş günlerde hepsi oynanmış olduğu için bitenler her zaman gösterilir
   const past = !!date && date < today();

@@ -4,6 +4,7 @@ import { analyze, getMatches, loadPool, nameIndex, sortPicks, type HighlightPick
 import { demo } from "./providers/demo";
 import { ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
+import { MANUAL_PICKS } from "@/data/manualPicks";
 
 // Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
 // önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
@@ -43,8 +44,9 @@ const add = (t: Tally, ok: boolean) => {
   if (ok) t.hit++;
 };
 
-/** Karne ve kasa bu günden itibaren sayılır (EMRE: "verileri sıfırla, bugünkü maçlarla başlasın") */
-export const TRACK_START = "2026-12-03";
+// Karne ve kasa TRACK_START'tan itibaren sayılır (EMRE: "verileri sıfırla, bugünkü maçlarla başlasın")
+import { TRACK_START } from "./trackStart";
+export { TRACK_START };
 
 export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   const today = localDay(new Date(), tz);
@@ -149,6 +151,34 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     });
     if (day.n) res.daily.push({ date: d, top10: day });
     if (dayPicks.length) res.picksByDay.unshift({ date: d, picks: dayPicks });
+  }
+  // Kaynağı düşmüş ama verilmiş öneriler (elle girilen sonuçlarla)
+  for (const mp of MANUAL_PICKS) {
+    if (!dates.includes(mp.date) || res.demo) continue;
+    const text = `${mp.home} – ${mp.away}: ${mp.label} (MS ${mp.score})`;
+    let day = res.picksByDay.find((d) => d.date === mp.date);
+    if (day?.picks.some((p) => p.text.startsWith(`${mp.home} – ${mp.away}`))) continue;
+    if (!day) {
+      day = { date: mp.date, picks: [] };
+      res.picksByDay.push(day);
+      res.picksByDay.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    day.picks.push({ market: mp.market, confidence: mp.confidence, ok: mp.ok, text });
+    day.picks.sort((a, b) => b.confidence - a.confidence);
+    add(res.top10, mp.ok);
+    add(res.allRecs, mp.ok);
+    add(mk(mp.market).top10, mp.ok);
+    add(mk(mp.market).all, mp.ok);
+    const band = res.byBand[BANDS.findIndex(([lo, hi]) => mp.confidence >= lo && mp.confidence < hi)];
+    if (band) add(band.all, mp.ok);
+    let dly = res.daily.find((d) => d.date === mp.date);
+    if (!dly) {
+      dly = { date: mp.date, top10: { n: 0, hit: 0 } };
+      res.daily.push(dly);
+      res.daily.sort((a, b) => b.date.localeCompare(a.date));
+    }
+    add(dly.top10, mp.ok);
+    if (!res.best.some((b) => b.date === mp.date)) res.best.push({ date: mp.date, text, ok: mp.ok });
   }
   res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
   res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));

@@ -105,7 +105,7 @@ export const footballData: Provider = {
         const from = b * 10;
         const to = from + 9;
         // Bugünü içeren dilim sık değişir; 3 günden eski dilimler artık değişmez (7 gün önbellek)
-        const ttl = to >= nowNo - 1 ? 1800 : to >= nowNo - 3 ? 6 * 3600 : 7 * 24 * 3600;
+        const ttl = to >= nowNo - 1 ? 600 : to >= nowNo - 3 ? 6 * 3600 : 7 * 24 * 3600;
         return get<{ matches: FdMatch[] }>(`/matches?status=FINISHED&dateFrom=${iso(from)}&dateTo=${iso(to)}`, ttl);
       }),
     );
