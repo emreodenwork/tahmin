@@ -7,7 +7,9 @@ import { demo } from "./providers/demo";
 import { evaluate, goalIndex, avgGoals, recommend, type Pick, type Recommendation } from "./rules";
 
 // Öncelik sırası: aynı maç birden çok kaynakta varsa ilk kaynaktaki kayıt kalır.
-const PROVIDERS: Provider[] = [footballData, apiFootball, theSportsDb];
+// TheSportsDB, API-Football'dan önce: Süper Lig ve Avrupa kupalarında son 5 maç verisi
+// TheSportsDB'den geldiği için maçın da aynı kaynaktan (aynı takım kimlikleriyle) gelmesi gerekiyor.
+const PROVIDERS: Provider[] = [footballData, theSportsDb, apiFootball];
 
 function norm(s: string) {
   return s

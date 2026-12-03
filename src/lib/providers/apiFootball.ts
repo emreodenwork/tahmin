@@ -69,13 +69,20 @@ export const apiFootball: Provider = {
   name: "API-Football",
   enabled: () => !!process.env.API_FOOTBALL_KEY,
   async getMatches(date, tz) {
-    // Günlük 100 istek sınırı: bugünün listesi 10 dk, diğer günler 1 saat önbellekte
+    // Ücretsiz paket sadece dün/bugün/yarın tarihlerine izin veriyor: dışındaki günler için
+    // boşuna istek harcamıyoruz (API_FOOTBALL_PAID=1 ile kaldırılır).
     const todayStr = new Date().toISOString().slice(0, 10);
-    const ttl = Math.abs(Date.parse(date) - Date.parse(todayStr)) <= 86_400_000 ? 600 : 3600;
+    const near = Math.abs(Date.parse(date) - Date.parse(todayStr)) <= 86_400_000;
+    if (!near && process.env.API_FOOTBALL_PAID !== "1") return [];
+    // Günlük 100 istek sınırı: liste 15 dk önbellekte
+    const ttl = 900;
     const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", ttl);
     return list.map(toMatch);
   },
   async getRecentPool(_date, today) {
+    // Ücretsiz paket güncel sezonun geçmiş maçlarına erişemiyor ("try from 2022 to 2024"),
+    // bu yüzden sadece ücretli pakette (API_FOOTBALL_PAID=1) form verisi buradan çekilir.
+    if (process.env.API_FOOTBALL_PAID !== "1") return { pool: [], notes: [] };
     // Günde 100 istek sınırı yüzünden sadece seçili liglerin sezon maçlarını çekiyoruz
     // (lig başına tek istek, 6 saat önbellek; sadece o gün maçı olan ligler).
     // Varsayılan: 203 Süper Lig, 204 1. Lig, 206 Türkiye Kupası, 2 Şampiyonlar Ligi,

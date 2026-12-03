@@ -11,6 +11,7 @@ interface TsdbEvent {
   dateEvent: string;
   strTime?: string;
   strLeague: string;
+  idLeague?: string;
   strCountry?: string;
   strHomeTeam: string;
   strAwayTeam: string;
@@ -21,6 +22,22 @@ interface TsdbEvent {
   intHomeScore: string | null;
   intAwayScore: string | null;
   strStatus?: string;
+  intRound?: string;
+  strSeason?: string;
+}
+
+/** Varsayılan ligler: 4339 Süper Lig, 4481 Avrupa Ligi, 5071 Konferans Ligi */
+const leagues = () =>
+  (process.env.THESPORTSDB_LEAGUES || "4339,4481,5071")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/** 2026-12-03 → "2026-2027" (sezon Temmuz'da başlar) */
+function seasonOf(date: string) {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  return m >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
 }
 
 const key = () => process.env.THESPORTSDB_KEY || "123";
@@ -52,6 +69,7 @@ function toMatch(e: TsdbEvent): Match {
     status: mapStatus(e),
     home: e.strHomeTeam,
     away: e.strAwayTeam,
+    leagueId: e.idLeague,
     homeId: e.idHomeTeam,
     awayId: e.idAwayTeam,
     homeLogo: e.strHomeTeamBadge,
@@ -61,8 +79,30 @@ function toMatch(e: TsdbEvent): Match {
   };
 }
 
+// Ücretsiz anahtar dakikada ~30 istek kabul ediyor: istekleri sıraya koyup aralık bırakıyoruz,
+// 429 gelirse bir kez bekleyip yeniden deniyoruz. Önbellekten gelen yanıtlar beklemeye takılmaz.
+let chain: Promise<unknown> = Promise.resolve();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function queued(path: string, revalidate: number): Promise<Response> {
+  const run = async () => {
+    const t0 = Date.now();
+    let res = await fetch(`${BASE()}/${path}`, { next: { revalidate } });
+    if (res.status === 429) {
+      await sleep(6000);
+      res = await fetch(`${BASE()}/${path}`, { next: { revalidate } });
+    }
+    // Ağdan geldiyse (önbellek değilse) bir sonraki istekten önce kısa ara
+    if (Date.now() - t0 > 40) await sleep(2100);
+    return res;
+  };
+  const p = chain.then(run);
+  chain = p.catch(() => undefined);
+  return p;
+}
+
 async function events(path: string, revalidate: number, field = "events"): Promise<TsdbEvent[]> {
-  const res = await fetch(`${BASE()}/${path}`, { next: { revalidate } });
+  const res = await queued(path, revalidate);
   if (!res.ok) throw new Error(`TheSportsDB ${res.status}`);
   const data = (await res.json()) as Record<string, TsdbEvent[] | null>;
   return data[field] ?? [];
@@ -77,21 +117,40 @@ const finishedNewest = (list: TsdbEvent[]) =>
 
 export const theSportsDb: Provider = {
   name: "TheSportsDB",
-  enabled: () => process.env.THESPORTSDB_ENABLED === "1",
+  // Anahtarsız çalıştığı için varsayılan olarak açık; kapatmak için THESPORTSDB_ENABLED=0
+  enabled: () => process.env.THESPORTSDB_ENABLED !== "0",
   async getMatches(date, tz) {
-    const leagues = (process.env.THESPORTSDB_LEAGUES ?? "4339")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const days = [addDays(date, -1), date, addDays(date, 1)];
-    const paths = days.flatMap((d) =>
-      leagues.length ? leagues.map((l) => `eventsday.php?d=${d}&l=${l}`) : [`eventsday.php?d=${d}&s=Soccer`],
-    );
-    const results = await Promise.all(paths.map((p) => events(p, 120)));
+    // Yerel gün 10:00–24:00, Türkiye için UTC'de aynı güne düşüyor; tek gün yeterli
+    const days = [date];
+    const paths = days.flatMap((d) => leagues().map((l) => `eventsday.php?d=${d}&l=${l}`));
+    const results = await Promise.all(paths.map((p) => events(p, 300).catch(() => [] as TsdbEvent[])));
     return results
       .flat()
       .filter((e) => localDay(toIso(e), tz) === date)
       .map(toMatch);
+  },
+  async getRecentPool(date, today) {
+    // Lig başına son 5 hafta (round) tek tek çekilir. Geçmiş haftalar değişmediği için 24 saat önbellekte.
+    const season = seasonOf(date);
+    const ids = new Set(today.filter((m) => m.source === "TheSportsDB").map((m) => m.leagueId));
+    const notes: string[] = [];
+    const pool: Match[] = [];
+    for (const l of leagues()) {
+      if (!ids.has(l)) continue;
+      const dayEvents = await events(`eventsday.php?d=${date}&l=${l}`, 300).catch(() => [] as TsdbEvent[]);
+      const round = Number(dayEvents[0]?.intRound);
+      if (!round) continue;
+      for (let r = round - 1; r >= Math.max(1, round - 5); r--) {
+        try {
+          const ev = await events(`eventsround.php?id=${l}&r=${r}&s=${season}`, 24 * 3600);
+          pool.push(...ev.map(toMatch));
+        } catch (e) {
+          notes.push(`TheSportsDB lig ${l} hafta ${r}: ${e instanceof Error ? e.message : e}`);
+          break;
+        }
+      }
+    }
+    return { pool, notes };
   },
   async getDetail(id) {
     const [e] = await events(`lookupevent.php?id=${id}`, 60);
