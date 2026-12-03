@@ -306,3 +306,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pend-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 16px; }
 .pend-win b { color: var(--exact); }
 .kasa-top { margin-top: 20px; }
+
+.mainrec { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-bottom: 4px; }
+.mainrec b { font-size: 18px; }
+.mainrec small { color: var(--muted); }

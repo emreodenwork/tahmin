@@ -29,11 +29,13 @@ export default function MatchRow({
   pred,
   link = true,
   hits,
+  featured,
 }: {
   m: Match;
   pred?: Prediction;
   link?: boolean;
   hits?: RuleHit[];
+  featured?: boolean;
 }) {
   const locked = isLocked(m);
   const [h, setH] = useState(pred ? String(pred.home) : "");
@@ -139,12 +141,23 @@ export default function MatchRow({
     <div className="match-wrap">
       {row}
       <div className="hits">
-        {hits.map((h) => {
+        {hits.map((h, i) => {
           const o = ruleOutcome(h.id, m);
+          const res = o === true ? " ✓" : o === false ? " ✗" : "";
+          // İlk rozet algoritmanın ana önerisi: güvenle birlikte büyük gösterilir
+          if (i === 0)
+            return (
+              <span key={h.id} className="mainrec" title={h.reasons.join("\n")}>
+                {featured && <span className="sticker">★ Önerilen</span>}
+                <span className="rec-label">Öneri</span>
+                <span className={`rchip big ${o === true ? "ok" : o === false ? "no" : ""}`}>{h.short}{res}</span>
+                <b>%{h.confidence}</b> <small>güven</small>
+              </span>
+            );
           return (
             <span key={h.id} className={`rchip ${o === true ? "ok" : o === false ? "no" : ""}`} title={h.reasons.join("\n")}>
               {h.short} %{h.confidence}
-              {o === true ? " ✓" : o === false ? " ✗" : ""}
+              {res}
             </span>
           );
         })}

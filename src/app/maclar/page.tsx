@@ -44,6 +44,8 @@ export default function Matches() {
     };
   }, [date]);
 
+  // Ana sayfadaki gibi günün en güvenli 2 önerisi "Önerilen"
+  const featured = useMemo(() => new Set((hl?.picks ?? []).slice(0, 2).map((p) => p.matchId)), [hl]);
   const hitsById = useMemo(() => new Map(
         (hl?.picks ?? []).map((p) => [
           p.matchId,
@@ -141,7 +143,7 @@ export default function Matches() {
               <span>{ms.length}</span>
             </h2>
             {ms.map((m) => (
-              <MatchRow key={m.id} m={m} pred={preds[m.id]} hits={hitsById.get(m.id)} />
+              <MatchRow key={m.id} m={m} pred={preds[m.id]} hits={hitsById.get(m.id)} featured={featured.has(m.id)} />
             ))}
           </section>
         ))

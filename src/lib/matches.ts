@@ -142,7 +142,7 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
   const main = o25 && o25.confidence >= OVER25_MIN ? o25 : o15 ?? o25;
   if (!main) return null;
   const signals = preds
-    .filter((p) => p.market !== main.market && !(main.market === "over25" && p.market === "over15") && p.confidence >= SIGNAL_MIN)
+    .filter((p) => p.market !== main.market && p.confidence >= SIGNAL_MIN)
     .sort((x, y) => y.confidence - x.confidence)
     .map(toHit);
   const hf = toForm(h);
