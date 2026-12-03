@@ -1,7 +1,7 @@
 "use client";
 
 import type { HighlightPick } from "./matches";
-import { ruleOutcome } from "./ruleOutcome";
+import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 
 // Ana sayfada görülen Top 10 öneriler bu tarayıcıda saklanır. Bir maçın veri kaynağı sonradan
 // düşse bile (ör. API-Football askıya alınınca kupa maçları) öneri karnede kaybolmaz.

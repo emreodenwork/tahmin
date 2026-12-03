@@ -6,7 +6,7 @@ import type { HighlightsResult } from "@/lib/matches";
 import DayBar from "@/components/DayBar";
 import PickCard from "@/components/PickCard";
 import { useDay, tz, today } from "@/lib/useDay";
-import { ruleOutcome } from "@/lib/ruleOutcome";
+import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 import { savePicks } from "@/lib/savedPicks";
 
 export default function Picks() {

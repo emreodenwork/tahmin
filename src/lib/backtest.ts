@@ -2,9 +2,10 @@ import type { Match } from "./types";
 import { addDays, localDay, localHour, DAY_START_HOUR } from "./dates";
 import { analyze, getMatches, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
 import { demo } from "./providers/demo";
-import { ruleOutcome } from "./ruleOutcome";
+import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
 import { MANUAL_PICKS } from "@/data/manualPicks";
+import { readPicks, writePicks } from "./store";
 
 // Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
 // önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
@@ -27,6 +28,8 @@ export interface KarneResult {
   best: { date: string; text: string; ok: boolean }[];
   /** Kasa simülasyonu için gün gün Top 10 (eskiden yeniye) */
   picksByDay: { date: string; picks: { market: Market; confidence: number; ok: boolean; text: string }[] }[];
+  /** Top 10'da olup sonucu henüz belli olmayan öneriler (bugün/dün) */
+  pending: { date: string; text: string; confidence: number; live: boolean }[];
   notes: string[];
   demo: boolean;
 }
@@ -106,6 +109,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     daily: [],
     best: [],
     picksByDay: [],
+    pending: [],
     notes,
     demo: demoMode,
   };
@@ -124,6 +128,9 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       if (p) picks.push(p);
     }
     sortPicks(picks);
+    // Sunucuda o güne ait verilmiş öneriler kayıtlıysa Top 10 sayımı onlardan yapılır
+    const stored = demoMode ? [] : await readPicks(d);
+    const useStored = stored.length > 0;
     const day: Tally = { n: 0, hit: 0 };
     const dayPicks: KarneResult["picksByDay"][number]["picks"] = [];
     picks.forEach((p, i) => {
@@ -133,14 +140,21 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
         add(mk(p.rec.id).all, ok);
         const band = res.byBand[BANDS.findIndex(([lo, hi]) => p.rec.confidence >= lo && p.rec.confidence < hi)];
         if (band) add(band.all, ok);
-        if (i < 10) {
-          dayPicks.push({ market: p.rec.id, confidence: p.rec.confidence, ok, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} (MS ${p.match.homeScore}-${p.match.awayScore})` });
+        if (i < 10 && !useStored) {
+          dayPicks.push({ market: p.rec.id, confidence: p.rec.confidence, ok, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} (${p.match.status === "LIVE" ? "canlı" : "MS"} ${p.match.homeScore}-${p.match.awayScore})` });
           add(res.top10, ok);
           add(mk(p.rec.id).top10, ok);
           add(day, ok);
         }
-        if (i === 0) res.best.push({ date: d, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} %${p.rec.confidence} (MS ${p.match.homeScore}-${p.match.awayScore})`, ok });
+        if (i === 0 && !useStored) res.best.push({ date: d, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} %${p.rec.confidence} (MS ${p.match.homeScore}-${p.match.awayScore})`, ok });
       }
+      if (ok == null && i < 10 && !useStored && p.match.status !== "FINISHED")
+        res.pending.push({
+          date: d,
+          text: `${p.match.home} – ${p.match.away}: ${p.rec.label}${p.match.status === "LIVE" ? ` (canlı ${p.match.homeScore}-${p.match.awayScore})` : ""}`,
+          confidence: p.rec.confidence,
+          live: p.match.status === "LIVE",
+        });
       for (const h of p.hits) {
         const o = ruleOutcome(h.id, p.match);
         if (o == null) continue;
@@ -149,6 +163,36 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
         add(signalMap.get(k)!, o);
       }
     });
+    if (useStored) {
+      let dirty = false;
+      const sorted = [...stored].sort((a, b) => b.confidence - a.confidence);
+      for (const sp of sorted) {
+        const m = ms.find((x) => x.id === sp.matchId);
+        let ok: boolean | null = m ? ruleOutcome(sp.market, m) : null;
+        if (ok != null && m) {
+          const score = `${m.homeScore}-${m.awayScore}`;
+          if (m.status === "FINISHED" && (sp.ok !== ok || sp.score !== score)) {
+            sp.ok = ok;
+            sp.score = score;
+            dirty = true;
+          }
+        }
+        ok ??= sp.ok ?? null;
+        const live = m?.status === "LIVE";
+        const sc = live ? `canlı ${m!.homeScore}-${m!.awayScore}` : sp.score ? `MS ${sp.score}` : "";
+        const text = `${sp.home} – ${sp.away}: ${sp.label}${sc ? ` (${sc})` : ""}`;
+        if (ok == null) {
+          res.pending.push({ date: d, text, confidence: sp.confidence, live });
+          continue;
+        }
+        dayPicks.push({ market: sp.market, confidence: sp.confidence, ok, text });
+        add(res.top10, ok);
+        add(mk(sp.market).top10, ok);
+        add(day, ok);
+        if (!res.best.some((b) => b.date === d)) res.best.push({ date: d, text: `${text} %${sp.confidence}`, ok });
+      }
+      if (dirty) await writePicks(d, stored);
+    }
     if (day.n) res.daily.push({ date: d, top10: day });
     if (dayPicks.length) res.picksByDay.unshift({ date: d, picks: dayPicks });
   }

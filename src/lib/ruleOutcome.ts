@@ -17,3 +17,21 @@ export function ruleOutcome(id: string, m: Match): boolean | null {
     default: return null;
   }
 }
+
+/**
+ * Maç bitmeden kesinleşen sonuçlar da dahil: "üst" pazarları gol sayısına ulaşınca tutmuş sayılır.
+ * Kesinleşmemişse null.
+ */
+export function settledOutcome(id: string, m: Match): boolean | null {
+  const done = ruleOutcome(id, m);
+  if (done != null || m.status !== "LIVE" || m.homeScore == null || m.awayScore == null) return done;
+  const h = m.homeScore, a = m.awayScore, t = h + a;
+  switch (id) {
+    case "over25": return t >= 3 ? true : null;
+    case "over15": return t >= 2 ? true : null;
+    case "btts": return h > 0 && a > 0 ? true : null;
+    case "homeOver15": return h >= 2 ? true : null;
+    case "awayOver15": return a >= 2 ? true : null;
+    default: return null;
+  }
+}

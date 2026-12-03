@@ -1,0 +1,74 @@
+// Sunucu tarafı kalıcı kayıt: Upstash Redis (Vercel Marketplace, ücretsiz katman) REST API'si.
+// Ortam değişkenleri yoksa kayıt kapalıdır ve uygulama eskisi gibi çalışır.
+
+import type { Market } from "./model";
+
+const URL_ = () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const TOKEN = () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+export const storeEnabled = () => !!(URL_() && TOKEN());
+
+async function cmd<T>(args: (string | number)[]): Promise<T | null> {
+  const res = await fetch(URL_()!, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Kayıt deposu ${res.status}`);
+  const j = (await res.json()) as { result: T | null };
+  return j.result;
+}
+
+/** Bir günün verilmiş önerisi: ilk görüldüğü andaki öneri ve güven sabit kalır, sonucu sonradan işlenir */
+export interface StoredPick {
+  matchId: string;
+  home: string;
+  away: string;
+  competition: string;
+  utcDate: string;
+  market: Market;
+  label: string;
+  confidence: number;
+  ok?: boolean;
+  score?: string;
+}
+
+const key = (date: string) => `picks:${date}`;
+
+export async function readPicks(date: string): Promise<StoredPick[]> {
+  if (!storeEnabled()) return [];
+  try {
+    const raw = await cmd<string>(["GET", key(date)]);
+    return raw ? (JSON.parse(raw) as StoredPick[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writePicks(date: string, picks: StoredPick[]) {
+  if (!storeEnabled()) return;
+  try {
+    await cmd(["SET", key(date), JSON.stringify(picks)]);
+  } catch {
+    /* kayıt yazılamazsa sayfa yine çalışır */
+  }
+}
+
+/** Yeni önerileri ekler, var olanların sonucunu günceller; değişiklik varsa yazar */
+export async function mergePicks(date: string, incoming: StoredPick[]): Promise<StoredPick[]> {
+  const list = await readPicks(date);
+  let changed = false;
+  for (const p of incoming) {
+    const i = list.findIndex((x) => x.matchId === p.matchId);
+    if (i < 0) {
+      list.push(p);
+      changed = true;
+    } else if (p.ok != null && list[i].market === p.market && (list[i].ok !== p.ok || list[i].score !== p.score)) {
+      list[i] = { ...list[i], ok: p.ok, score: p.score };
+      changed = true;
+    }
+  }
+  if (changed) await writePicks(date, list);
+  return list;
+}

@@ -7,7 +7,7 @@ import type { Match } from "@/lib/types";
 import { isLocked, removePrediction, savePrediction, type Prediction } from "@/lib/predictions";
 import { judge, pointsFor } from "@/lib/scoring";
 import type { RuleHit } from "@/lib/rules";
-import { ruleOutcome } from "@/lib/ruleOutcome";
+import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 
 function Team({ name, logo, side }: { name: string; logo?: string; side: "home" | "away" }) {
   return (

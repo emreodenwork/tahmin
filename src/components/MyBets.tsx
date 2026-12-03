@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { HighlightsResult, HighlightPick } from "@/lib/matches";
 import type { MatchDetail } from "@/lib/types";
-import { ruleOutcome } from "@/lib/ruleOutcome";
+import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 import { tz, today } from "@/lib/useDay";
 
 // Kendi oynadığın maçları kaydettiğin kasa defteri. Sadece bu tarayıcıda saklanır.
@@ -93,11 +93,7 @@ export default function MyBets() {
           const m = d.match;
           const score = m.homeScore != null && m.awayScore != null ? `${m.homeScore}-${m.awayScore}` : undefined;
           if (score) setLive((o) => ({ ...o, [b.id]: m.status === "FINISHED" ? `MS ${score}` : `Canlı ${score}` }));
-          let ok = ruleOutcome(b.market, m);
-          if (ok == null && m.status === "LIVE" && score) {
-            const t = (m.homeScore ?? 0) + (m.awayScore ?? 0);
-            if ((b.market === "over15" && t >= 2) || (b.market === "over25" && t >= 3)) ok = true;
-          }
+          const ok = ruleOutcome(b.market, m);
           if (ok == null) return;
           setBook((o) => ({ ...o, bets: o.bets.map((x) => (x.id === b.id ? { ...x, ok, score } : x)) }));
           if (ok && typeof Notification !== "undefined" && Notification.permission === "granted") {

@@ -53,6 +53,7 @@ export default function Karne() {
         .flatMap(([d, ps]) =>
           ps
             .filter((p) => !k.picksByDay.find((x) => x.date === d)?.picks.some((q) => q.text.startsWith(`${p.home} – ${p.away}`)))
+            .filter((p) => !k.pending.some((q) => q.date === d && q.text.startsWith(`${p.home} – ${p.away}`)))
             .filter((p) => Date.parse(p.utcDate) < Date.now())
             .map((p) => ({ d, p })),
         )
@@ -76,7 +77,7 @@ export default function Karne() {
       </div>
       {k.demo && <div className="note">Örnek veri gösteriliyor.</div>}
       {k.notes.map((n) => <div key={n} className="note">{n}</div>)}
-      {k.top10.n === 0 && <div className="note">Henüz biten öneri yok. Bugünün maçları bittikçe karne dolacak.</div>}
+      {k.top10.n === 0 && k.pending.length === 0 && <div className="note">Henüz biten öneri yok. Bugünün maçları bittikçe karne dolacak.</div>}
 
       <div className="tiles">
         <div className="tile"><small>Günlük Top 10</small><b>%{pct(k.top10)}</b><small>{k.top10.hit}/{k.top10.n} tuttu</small></div>
@@ -132,6 +133,18 @@ export default function Karne() {
           ))}
         </div>
       </section>
+      {k.pending.length > 0 && (
+        <section className="league">
+          <h2><span>Sonucu bekleyen öneriler</span></h2>
+          <div className="kbox">
+            {k.pending.map((p) => (
+              <div key={p.date + p.text} className="kbest">
+                <span className="hit-res wait">{p.live ? "● Canlı" : "Bekliyor"}</span> <small>{fmt(p.date)}</small> {p.text} · %{p.confidence}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {missing.length > 0 && (
         <section className="league">
           <h2><span>Kaynağı düşen öneriler</span></h2>

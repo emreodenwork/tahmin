@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { HighlightPick } from "@/lib/matches";
-import { ruleOutcome } from "@/lib/ruleOutcome";
+import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 
 function Verdict({ id, p }: { id: string; p: HighlightPick }) {
   const o = ruleOutcome(id, p.match);
-  if (p.match.status === "LIVE") return <span className="hit-res wait">Oynanıyor</span>;
+  if (o == null && p.match.status === "LIVE") return <span className="hit-res wait">Oynanıyor</span>;
   if (o == null) return <span className="hit-res wait">Bekliyor</span>;
   return <span className={`hit-res ${o ? "ok" : "no"}`}>{o ? "✓ Tuttu" : "✗ Tutmadı"}</span>;
 }

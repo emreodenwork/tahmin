@@ -1,10 +1,13 @@
 import type { Match, Provider } from "./types";
-import { DAY_START_HOUR, localHour } from "./dates";
+import { DAY_START_HOUR, localDay, localHour } from "./dates";
 import { footballData } from "./providers/footballData";
 import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
 import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
+import { mergePicks, storeEnabled } from "./store";
+import { settledOutcome } from "./ruleOutcome";
+import { TRACK_START } from "./trackStart";
 import { goalIndex, avgGoals, evaluate as evaluateRules, type Pick } from "./rules";
 import { leagueContext, predictMarkets, side, toForm, toHit, MARKET_LABEL, type LeagueCtx, type Market, type Side } from "./model";
 
@@ -205,6 +208,26 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
     if (p) picks.push(p);
   }
   sortPicks(picks);
+  // Verilen Top 10'u sunucuda kalıcı sakla (karne bunlardan sayılır, kaynak düşse de kaybolmaz)
+  if (!day.demo && storeEnabled() && date >= TRACK_START && date <= localDay(new Date(), tz)) {
+    await mergePicks(
+      date,
+      picks.slice(0, 10).map((p) => {
+        const ok = settledOutcome(p.rec.id, p.match);
+        return {
+          matchId: p.matchId,
+          home: p.match.home,
+          away: p.match.away,
+          competition: p.match.competition,
+          utcDate: p.match.utcDate,
+          market: p.rec.id,
+          label: p.rec.label,
+          confidence: p.rec.confidence,
+          ...(ok != null && p.match.status === "FINISHED" ? { ok, score: `${p.match.homeScore}-${p.match.awayScore}` } : {}),
+        };
+      }),
+    ).catch(() => undefined);
+  }
   await attachOdds(date, tz, picks.slice(0, ODDS_TOP), notes);
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
