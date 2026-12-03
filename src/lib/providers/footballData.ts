@@ -1,5 +1,6 @@
 import type { Match, MatchStatus, Provider } from "../types";
 import { addDays, localDay } from "../dates";
+import { limitedFetch } from "./fdLimiter";
 
 // https://www.football-data.org — ücretsiz pakette 12 büyük müsabaka, 10 istek/dk.
 const BASE = "https://api.football-data.org/v4";
@@ -43,10 +44,12 @@ function toMatch(m: FdMatch): Match {
 }
 
 async function get<T>(path: string, revalidate: number): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { "X-Auth-Token": process.env.FOOTBALL_DATA_KEY! },
-    next: { revalidate },
-  });
+  const res = await limitedFetch(() =>
+    fetch(`${BASE}${path}`, {
+      headers: { "X-Auth-Token": process.env.FOOTBALL_DATA_KEY! },
+      next: { revalidate },
+    }),
+  );
   if (!res.ok) throw new Error(`football-data.org ${res.status}`);
   return res.json();
 }

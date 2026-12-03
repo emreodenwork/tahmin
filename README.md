@@ -31,7 +31,9 @@ Anahtar girmezsen uygulama örnek (demo) veriyle açılır.
 | [TheSportsDB](https://www.thesportsdb.com) | Anahtarsız | Süper Lig dahil, gönüllü verisi; takım başına son 5 maç | `THESPORTSDB_ENABLED=1` |
 
 Birden fazla kaynak açıksa aynı maç bir kez gösterilir (öncelik: football-data.org, API-Football, TheSportsDB).
-Tüm istekler sunucuda önbelleğe alınır, böylece ücretsiz limitlere takılmazsın.
+Tüm istekler sunucuda önbelleğe alınır, böylece ücretsiz limitlere takılmazsın. football-data.org için
+yanıt başlıkları (`X-Requests-Available-Minute`, `X-RequestCounter-Reset`) okunur; kota bitince istekler
+sıfırlanmayı bekler, 429 gelirse bir kez yeniden denenir.
 
 Not: API-Football'ın ücretsiz paketinin güncel sezonu kapsayıp kapsamadığını anahtarla denemek gerekiyor.
 Kapsamıyorsa maç detayında bunu belirten bir not çıkar.
