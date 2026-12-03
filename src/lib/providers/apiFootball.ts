@@ -6,7 +6,7 @@ const BASE = "https://v3.football.api-sports.io";
 
 interface AfFixture {
   fixture: { id: number; date: string; status: { short: string } };
-  league: { name: string; country: string };
+  league: { id: number; name: string; country: string; season: number };
   teams: {
     home: { id: number; name: string; logo?: string };
     away: { id: number; name: string; logo?: string };
@@ -31,6 +31,8 @@ function toMatch(f: AfFixture): Match {
     status: mapStatus(f.fixture.status.short),
     home: f.teams.home.name,
     away: f.teams.away.name,
+    leagueId: String(f.league.id),
+    season: String(f.league.season),
     homeId: String(f.teams.home.id),
     awayId: String(f.teams.away.id),
     homeLogo: f.teams.home.logo,
@@ -67,6 +69,29 @@ export const apiFootball: Provider = {
     // Günlük 100 istek sınırı için gün listesi 5 dk önbellekte
     const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", 300);
     return list.map(toMatch);
+  },
+  async getRecentPool(_date, today) {
+    // Günde 100 istek sınırı yüzünden sadece seçili liglerin sezon maçlarını çekiyoruz
+    // (lig başına tek istek, 6 saat önbellek). Varsayılan 203 = Süper Lig.
+    const allowed = new Set(
+      (process.env.API_FOOTBALL_FORM_LEAGUES ?? "203").split(",").map((s) => s.trim()).filter(Boolean),
+    );
+    const leagues = new Map<string, string>();
+    for (const m of today) {
+      if (m.source === "API-Football" && m.leagueId && m.season && allowed.has(m.leagueId)) {
+        leagues.set(m.leagueId, m.season);
+      }
+    }
+    const notes: string[] = [];
+    const lists = await Promise.all(
+      [...leagues].map(([league, season]) =>
+        get(`league=${league}&season=${season}&status=FT-AET-PEN`, "/fixtures", 6 * 3600).catch((e) => {
+          notes.push(`API-Football lig ${league}: ${e instanceof Error ? e.message : e}`);
+          return [] as AfFixture[];
+        }),
+      ),
+    );
+    return { pool: lists.flat().map(toMatch), notes };
   },
   async getDetail(id) {
     const [f] = await get(`id=${id}`, "/fixtures", 60);

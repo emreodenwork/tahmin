@@ -3,6 +3,7 @@ import { footballData } from "./providers/footballData";
 import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
 import { demo } from "./providers/demo";
+import { evaluate, goalIndex, avgGoals, type Pick } from "./rules";
 
 // Öncelik sırası: aynı maç birden çok kaynakta varsa ilk kaynaktaki kayıt kalır.
 const PROVIDERS: Provider[] = [footballData, apiFootball, theSportsDb];
@@ -67,4 +68,75 @@ export async function getMatchDetail(id: string) {
   if (i < 0 || !provider?.getDetail) return null;
   if (provider !== demo && !provider.enabled()) return null;
   return provider.getDetail(id.slice(i + 1));
+}
+
+export interface HighlightPick extends Pick {
+  match: Match;
+  /** Kural sıralaması: en yüksek güven + birden fazla kural bonusu (kural yoksa 0) */
+  score: number;
+  /** Bol gol endeksi 0–100 */
+  goalIndex: number;
+  /** Son 5 maçlarda maç başı toplam gol ortalaması */
+  avgGoals: number;
+}
+
+export interface HighlightsResult {
+  picks: HighlightPick[];
+  scanned: number;
+  evaluated: number;
+  notes: string[];
+}
+
+/** Günün tüm maçlarını kural setinden geçirir, en güçlüden zayıfa sıralar */
+export async function getHighlights(date: string, tz: string): Promise<HighlightsResult> {
+  const day = await getMatches(date, tz);
+  const notes = [...day.errors];
+  const providers = day.demo ? [demo] : PROVIDERS.filter((p) => p.enabled());
+  const pools = await Promise.allSettled(
+    providers.map((p) => (p.getRecentPool ? p.getRecentPool(date, day.matches) : Promise.resolve({ pool: [], notes: [] }))),
+  );
+  const pool: Match[] = [];
+  pools.forEach((r, i) => {
+    if (r.status === "fulfilled") {
+      pool.push(...r.value.pool);
+      notes.push(...r.value.notes);
+    } else {
+      notes.push(`${providers[i].name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
+    }
+  });
+  const picks: HighlightPick[] = [];
+  for (const m of day.matches) {
+    if (m.status === "POSTPONED") continue;
+    const p = evaluate(m, pool);
+    if (!p) continue;
+    picks.push({
+      ...p,
+      match: m,
+      score: p.hits.length ? p.hits[0].confidence + (p.hits.length - 1) * 2 : 0,
+      goalIndex: goalIndex(p.home, p.away),
+      avgGoals: Math.round(avgGoals(p.home, p.away) * 10) / 10,
+    });
+  }
+  const evaluated = picks.length;
+  picks.sort((a, b) => b.goalIndex - a.goalIndex || b.score - a.score);
+  // Yanıtı küçük tutmak için takım maç listelerini kısalt
+  for (const p of picks) {
+    p.home = { ...p.home, matches: p.home.matches.map(slim) };
+    p.away = { ...p.away, matches: p.away.matches.map(slim) };
+  }
+  return { picks, scanned: day.matches.length, evaluated, notes };
+}
+
+function slim(m: Match): Match {
+  return {
+    id: m.id,
+    source: m.source,
+    competition: m.competition,
+    utcDate: m.utcDate,
+    status: m.status,
+    home: m.home,
+    away: m.away,
+    homeScore: m.homeScore,
+    awayScore: m.awayScore,
+  };
 }

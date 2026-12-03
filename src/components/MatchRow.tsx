@@ -6,6 +6,8 @@ import Link from "next/link";
 import type { Match } from "@/lib/types";
 import { isLocked, removePrediction, savePrediction, type Prediction } from "@/lib/predictions";
 import { judge, pointsFor } from "@/lib/scoring";
+import type { RuleHit } from "@/lib/rules";
+import { ruleOutcome } from "@/lib/ruleOutcome";
 
 function Team({ name, logo, side }: { name: string; logo?: string; side: "home" | "away" }) {
   return (
@@ -22,7 +24,17 @@ function clampGoal(v: string): string {
   return n;
 }
 
-export default function MatchRow({ m, pred, link = true }: { m: Match; pred?: Prediction; link?: boolean }) {
+export default function MatchRow({
+  m,
+  pred,
+  link = true,
+  hits,
+}: {
+  m: Match;
+  pred?: Prediction;
+  link?: boolean;
+  hits?: RuleHit[];
+}) {
   const locked = isLocked(m);
   const [h, setH] = useState(pred ? String(pred.home) : "");
   const [a, setA] = useState(pred ? String(pred.away) : "");
@@ -61,8 +73,8 @@ export default function MatchRow({ m, pred, link = true }: { m: Match; pred?: Pr
     badge = <span className="badge wait">Ertelendi</span>;
   }
 
-  return (
-    <div className="match">
+  const row = (
+    <div className={`match ${hits?.length ? "has-hits" : ""}`}>
       <div className="time">
         {m.status === "LIVE" ? <span className="live">● CANLI</span> : m.status === "FINISHED" ? "MS" : time}
       </div>
@@ -119,6 +131,24 @@ export default function MatchRow({ m, pred, link = true }: { m: Match; pred?: Pr
         <Team name={m.away} logo={m.awayLogo} side="away" />
       )}
       {badge}
+    </div>
+  );
+
+  if (!hits?.length) return row;
+  return (
+    <div className="match-wrap">
+      {row}
+      <div className="hits">
+        {hits.map((h) => {
+          const o = ruleOutcome(h.id, m);
+          return (
+            <span key={h.id} className={`rchip ${o === true ? "ok" : o === false ? "no" : ""}`} title={h.reasons.join("\n")}>
+              {h.short} %{h.confidence}
+              {o === true ? " ✓" : o === false ? " ✗" : ""}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -4,6 +4,11 @@ Keyiflik futbol skor tahmini uygulaması. Bahis yok, giriş yok; tahminler taray
 
 ## Özellikler
 
+- **Öneriler (ana sayfa):** Günün tüm maçlarını tarar, iki takımın son 5 maçına bakar ve Top 10 öneriyi sıralar.
+  - *Bol gol* sıralaması: 2.5 üst oranı (%50), karşılıklı gol oranı (%25), maç başı gol ortalaması (%25).
+  - *Tüm kurallar*: 2.5 üst, 1.5 üst, 2.5 alt, KG var, ev sahibi / deplasman formu. Her kural gerekçesini ve sayılarını gösterir;
+    maç bitince tutup tutmadığı işaretlenir. Kurallar `src/lib/rules.ts` içinde, yeni kural eklemek kolay.
+
 - Günlük maç listesi (Dün / Bugün / Yarın, takvimden gün seçme, takım/lig arama)
 - Her maça skor tahmini; maç başlayınca tahmin kilitlenir
 - Canlı skorlar: canlı maç varken liste 30 sn'de bir, detay sayfası 30 sn'de bir yenilenir

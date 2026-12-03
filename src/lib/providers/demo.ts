@@ -88,6 +88,19 @@ export const demo: Provider = {
     });
     return out;
   },
+  async getRecentPool(_date, today) {
+    const pool: Match[] = [];
+    for (const m of today) {
+      const league = LEAGUES.find((l) => l.name === m.competition);
+      if (!league) continue;
+      // Her takımın kendi geçmişi; başka takımın geçmişinde rakip olarak geçtiği maçları
+      // karıştırmamak için kimliğe takım adını ekliyoruz.
+      for (const team of [m.home, m.away]) {
+        for (const x of lastTen(team, league, m.utcDate)) pool.push({ ...x, id: `${x.id}:${team}`, homeId: team === x.home ? team : `~${x.home}`, awayId: team === x.away ? team : `~${x.away}` });
+      }
+    }
+    return { pool, notes: [] };
+  },
   async getDetail(nativeId) {
     // nativeId: "YYYY-MM-DD:lig:sıra"
     const [date] = nativeId.split(":");

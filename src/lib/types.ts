@@ -13,6 +13,9 @@ export interface Match {
   /** Kaynağın kendi takım kimlikleri */
   homeId?: string;
   awayId?: string;
+  /** Kaynağın lig kimliği ve sezonu (form verisi toplarken kullanılır) */
+  leagueId?: string;
+  season?: string;
   homeLogo?: string;
   awayLogo?: string;
   homeScore: number | null;
@@ -27,6 +30,11 @@ export interface Provider {
   getMatches(date: string, tz: string): Promise<Match[]>;
   /** Kaynağın kendi maç kimliğiyle (önek olmadan) maç detayı */
   getDetail?(nativeId: string): Promise<MatchDetail>;
+  /**
+   * Günün maçlarındaki takımların son maçlarını hesaplamak için, az istekle toplanmış
+   * bitmiş maç havuzu. Takım başına istek atmak yerine toplu çekilir.
+   */
+  getRecentPool?(date: string, today: Match[]): Promise<{ pool: Match[]; notes: string[] }>;
 }
 
 export interface MatchDetail {

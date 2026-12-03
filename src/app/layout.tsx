@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Tahmin",
-  description: "Keyiflik futbol skor tahmini. Bahis değil, eğlence.",
+  description: "Günün istatistik tabanlı maç önerileri. Bahis değil, eğlence.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -17,8 +17,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="ball" aria-hidden>⚽</span> Tahmin
             </Link>
             <nav>
-              <Link href="/">Maçlar</Link>
-              <Link href="/istatistik">İstatistiklerim</Link>
+              <Link href="/">Öneriler</Link>
+              <Link href="/maclar">Maçlar</Link>
+              <Link href="/istatistik">Tahminlerim</Link>
             </nav>
           </div>
         </header>
