@@ -126,15 +126,6 @@ export default function Kasa() {
 
   return (
     <>
-      <div className="hero">
-        <h1>Kasa</h1>
-        <p>
-          Üstte oynadığın maçları kaydedip kasanı takip edebilirsin. Alttaki simülasyon 3 Aralık’tan itibaren,
-          gerçek para olmadan, algoritmanın Top önerilerine her gün kasanın belli bir
-          yüzdesiyle basılsaydı kasa nereye giderdi, gerçek maç sonuçlarıyla gösterir.
-        </p>
-      </div>
-
       <MyBets />
 
       <section className="league">

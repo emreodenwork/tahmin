@@ -298,3 +298,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mb-act { display: flex; gap: 2px; }
 .mb-act button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; width: 28px; height: 28px; }
 @media (max-width: 560px) { .mybet { grid-template-columns: auto 1fr; } .mybet > b, .mb-act { grid-column: 2; } }
+
+.pending { display: grid; gap: 10px; margin: 0 0 16px; }
+.pend { border: 2px solid #f5b301; background: color-mix(in srgb, #f5b301 8%, var(--card)); border-radius: 16px; padding: 16px; }
+.pend small { color: var(--muted); font-weight: 700; text-transform: uppercase; font-size: 12px; }
+.pend-teams { display: block; font-size: 24px; margin: 4px 0 10px; line-height: 1.2; }
+.pend-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 16px; }
+.pend-win b { color: var(--exact); }
+.kasa-top { margin-top: 20px; }

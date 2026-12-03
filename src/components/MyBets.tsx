@@ -137,7 +137,7 @@ export default function MyBets() {
   const won = settled.filter((b) => b.ok).length;
 
   return (
-    <section className="league">
+    <section className="league kasa-top">
       <h2><span>Kasam (kendi oyunların)</span></h2>
       <div className="tiles">
         <div className="tile"><small>Kasa</small><b className={balance >= book.start ? "up" : "down"}>{tl(balance)}</b><small>Başlangıç {tl(book.start)}</small></div>
@@ -145,6 +145,22 @@ export default function MyBets() {
         <div className="tile"><small>Sonuçlanan</small><b>{won}/{settled.length}</b><small>tuttu</small></div>
         <div className="tile"><small>Bekleyen</small><b>{open.length}</b><small>{tl(inPlay)} açıkta</small></div>
       </div>
+
+      {open.length > 0 && (
+        <div className="pending">
+          {open.map((b) => (
+            <div key={b.id} className="pend">
+              <small>Bekleyen maç · {new Date(b.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small>
+              <b className="pend-teams">{b.home} - {b.away}</b>
+              <div className="pend-row">
+                <span className="rchip big">{b.label}</span>
+                <span>{tl(b.stake)} @ <b>{b.odds.toFixed(2)}</b></span>
+                <span className="pend-win">Tutarsa kasa <b>{tl(balance + b.stake * (b.odds - 1))}</b></span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="kform">
         <label>Başlangıç kasası (₺)
