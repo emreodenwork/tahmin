@@ -165,7 +165,7 @@ export default function MyBets() {
 
       {open.length > 0 && (
         <div className="pending">
-          {typeof Notification !== "undefined" && Notification.permission === "default" && (
+          {ready && typeof Notification !== "undefined" && Notification.permission === "default" && (
             <button className="chip" onClick={() => Notification.requestPermission()}>
               🔔 Kazanınca bildirim gelsin
             </button>
