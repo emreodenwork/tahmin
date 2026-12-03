@@ -118,15 +118,15 @@ const SIGNAL_MIN = 70;
 const OVER25_MIN = 60;
 
 /** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
-export function analyze(m: Match, allPool: Match[], byName?: (n: string) => string | undefined): HighlightPick | null {
+export function analyze(m: Match, allPool: Match[], byName?: (n: string, country?: string) => string | undefined): HighlightPick | null {
   // Takım kimlikleri kaynağa özel: kimlikle arıyorsak sadece aynı kaynağın maçlarına bak
   const pool = m.homeId || m.awayId ? allPool.filter((x) => x.source === m.source) : allPool;
   let h = side(m.home, m.homeId, "home", pool, m.utcDate);
   let a = side(m.away, m.awayId, "away", pool, m.utcDate);
-  // Türkiye maçlarında (ör. Türkiye Kupası) başka kaynaktaki veriyle takım adından eşleştir
-  if ((!h || !a) && byName && /turkey|türkiye/i.test(m.country ?? "") && !YOUTH.test(m.home) && !YOUTH.test(m.away)) {
-    const hn = byName(m.home);
-    const an = byName(m.away);
+  // Kupa maçları gibi başka kaynaktan gelen maçlarda takımları adından eşleştir (altyapı takımları hariç)
+  if ((!h || !a) && byName && !YOUTH.test(m.home) && !YOUTH.test(m.away)) {
+    const hn = byName(m.home, m.country);
+    const an = byName(m.away, m.country);
     if (hn && an) {
       h = side(hn, undefined, "home", allPool, m.utcDate);
       a = side(an, undefined, "away", allPool, m.utcDate);
@@ -230,28 +230,52 @@ export function slim(m: Match): Match {
   };
 }
 
-const YOUTH = /\b(u\d{2}|res\.?|reserves?|ii|b|women|kadın|w)\b/i;
+const YOUTH = /\b(u\d{2}|res\.?|reserves?|ii|b|women|kadın|w|castilla|atl[eé]tic|primavera|jong)\b/i;
+
+/** Takım adının kelimeleri (küçük harf, aksansız, "FC", "SK" gibi ekler atılmış) */
+function words(s: string): string[] {
+  return s
+    .toLocaleLowerCase("tr")
+    .replace(/ı/g, "i")
+    .replace(/\./g, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !/^(fc|cf|sk|as|ac|afc|jk|fk|sc|cd|ud|ss|us|sv|vfb|calcio|club|de|del)$/.test(w));
+}
 
 /**
- * Takım adını havuzdaki adla eşleştirir (kaynaklar arası). "Gençlerbirliği S.K." ile
- * "Gençlerbirliği" gibi farkları tolere eder; en az 5 harflik baştan ya da sondan eşleşme gerekir
- * ("Başakşehir" ↔ "İstanbul Başakşehir").
+ * Takım adını havuzdaki adla eşleştirir (kaynaklar arası, ör. API-Football'daki kupa maçları).
+ * Kısa adın bütün kelimeleri uzun adda geçmeli: "Başakşehir" ↔ "İstanbul Başakşehir" eşleşir,
+ * "Atlético Paso" ↔ "Atleti" eşleşmez. Birden fazla aday varsa eşleştirme yapılmaz.
  */
 export function nameIndex(pool: Match[]) {
-  const names = new Map<string, string>();
+  const names = new Map<string, { name: string; words: string[]; countries: Set<string> }>();
   for (const m of pool) {
-    names.set(norm(m.home), m.home);
-    names.set(norm(m.away), m.away);
+    for (const n of [m.home, m.away]) {
+      const w = words(n);
+      if (!w.length) continue;
+      const k = w.join(" ");
+      if (!names.has(k)) names.set(k, { name: n, words: w, countries: new Set() });
+      if (m.country) names.get(k)!.countries.add(m.country);
+    }
   }
-  const keys = [...names.keys()];
-  return (name: string): string | undefined => {
-    const k = norm(name);
-    if (k.length < 4) return undefined;
-    const exact = names.get(k);
-    if (exact) return exact;
-    const cands = keys.filter((x) => x.length >= 5 && k.length >= 5 && (x.startsWith(k) || k.startsWith(x) || x.endsWith(k) || k.endsWith(x)));
-    // Birden fazla aday varsa (ör. "Galatasaray" ve "Galatasaray U19") belirsiz say
-    return cands.length === 1 ? names.get(cands[0]) : undefined;
+  const all = [...names.values()];
+  // Ülkesi bilinen maçta aday da aynı ülkede oynamış olmalı ("Inter Miami" ≠ "Inter")
+  const sameCountry = (c: { countries: Set<string> }, country?: string) =>
+    !country || /world|europe|international/i.test(country) || c.countries.size === 0 || c.countries.has(country);
+  return (name: string, country?: string): string | undefined => {
+    const w = words(name);
+    if (!w.length || w.join("").length < 4) return undefined;
+    const exact = names.get(w.join(" "));
+    if (exact) return sameCountry(exact, country) ? exact.name : undefined;
+    const subset = (a: string[], b: string[]) => a.every((x) => b.includes(x));
+    const cands = all.filter((c) => {
+      if (!sameCountry(c, country)) return false;
+      const [short, long] = c.words.length <= w.length ? [c.words, w] : [w, c.words];
+      return short.join("").length >= 5 && subset(short, long);
+    });
+    return cands.length === 1 ? cands[0].name : undefined;
   };
 }
 
