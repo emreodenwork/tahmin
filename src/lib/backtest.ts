@@ -79,10 +79,12 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       // Aynı maç iki kaynakta varsa bir kez say
       if (!list.some((x) => x.utcDate === m.utcDate && (x.home === m.home || x.away === m.away))) list.push(m);
     }
-    // Bugün: sıralama ana sayfadaki gibi günün bütün maçlarıyla yapılır, sadece bitenler sayılır
-    if (dates.includes(today)) {
+    // Bugün ve dün: sıralama ana sayfadaki gibi günün bütün maçlarıyla yapılır, sadece bitenler sayılır.
+    // Gece yarısını geçen maçlar (ör. 23:00 başlayan) havuz önbelleği yenilenmeden de hemen işlenir.
+    for (const d of [today, addDays(today, -1)].filter((x) => dates.includes(x))) {
       try {
-        dayMatches.set(today, (await getMatches(today, tz)).matches.filter((m) => m.status !== "POSTPONED"));
+        const live = (await getMatches(d, tz)).matches.filter((m) => m.status !== "POSTPONED");
+        if (live.length) dayMatches.set(d, live);
       } catch {
         /* havuzdaki bitenlerle devam */
       }
