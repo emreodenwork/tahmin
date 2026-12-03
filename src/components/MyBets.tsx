@@ -74,27 +74,44 @@ export default function MyBets() {
     }
   }, [book, ready]);
 
-  // Başlamasının üzerinden 2 saat geçmiş, sonucu bekleyen maçların sonucunu oku
+  // Başlamış ve sonucu bekleyen maçları dakikada bir kontrol et. "Üst" pazarları gol sayısına
+  // ulaşınca maç bitmeden kesinleşir; diğerleri maç bitince işlenir.
+  const [live, setLive] = useState<Record<string, string>>({});
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((x) => x + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     if (!ready) return;
-    const due = book.bets.filter((b) => b.ok === undefined && Date.now() - Date.parse(b.utcDate) > 2 * 3600_000);
+    const due = book.bets.filter((b) => b.ok === undefined && Date.now() >= Date.parse(b.utcDate));
     due.forEach((b) =>
-      fetch(`/api/match/${encodeURIComponent(b.matchId)}`)
+      fetch(`/api/match/${encodeURIComponent(b.matchId)}?t=${tick}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d: MatchDetail | null) => {
           if (!d) return;
-          const ok = ruleOutcome(b.market, d.match);
+          const m = d.match;
+          const score = m.homeScore != null && m.awayScore != null ? `${m.homeScore}-${m.awayScore}` : undefined;
+          if (score) setLive((o) => ({ ...o, [b.id]: m.status === "FINISHED" ? `MS ${score}` : `Canlı ${score}` }));
+          let ok = ruleOutcome(b.market, m);
+          if (ok == null && m.status === "LIVE" && score) {
+            const t = (m.homeScore ?? 0) + (m.awayScore ?? 0);
+            if ((b.market === "over15" && t >= 2) || (b.market === "over25" && t >= 3)) ok = true;
+          }
           if (ok == null) return;
-          setBook((o) => ({
-            ...o,
-            bets: o.bets.map((x) => (x.id === b.id ? { ...x, ok, score: `${d.match.homeScore}-${d.match.awayScore}` } : x)),
-          }));
+          setBook((o) => ({ ...o, bets: o.bets.map((x) => (x.id === b.id ? { ...x, ok, score } : x)) }));
+          if (ok && typeof Notification !== "undefined" && Notification.permission === "granted") {
+            try {
+              new Notification("Kazandı! 🎉", { body: `${b.home} - ${b.away} ${b.label} tuttu (${score})` });
+            } catch {
+              /* bazı tarayıcılar desteklemez */
+            }
+          }
         })
         .catch(() => undefined),
     );
-    // Sadece açılışta ve bahis listesi değişince kontrol et
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, book.bets.length]);
+  }, [ready, book.bets.length, tick]);
 
   const choose = (id: string) => {
     setSel(id);
@@ -148,9 +165,14 @@ export default function MyBets() {
 
       {open.length > 0 && (
         <div className="pending">
+          {typeof Notification !== "undefined" && Notification.permission === "default" && (
+            <button className="chip" onClick={() => Notification.requestPermission()}>
+              🔔 Kazanınca bildirim gelsin
+            </button>
+          )}
           {open.map((b) => (
             <div key={b.id} className="pend">
-              <small>Bekleyen maç · {new Date(b.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small>
+              <small>{live[b.id] ? <b className="live">● {live[b.id]}</b> : "Bekleyen maç"} · {new Date(b.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</small>
               <b className="pend-teams">{b.home} - {b.away}</b>
               <div className="pend-row">
                 <span className="rchip big">{b.label}</span>
