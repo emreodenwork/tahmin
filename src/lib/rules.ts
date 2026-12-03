@@ -85,11 +85,6 @@ export const RULES: Rule[] = [
     strong: 5,
     min: 4,
   }),
-  pairRule("under25", "2.5 Alt ihtimali yüksek", "2.5 Alt", (t) => t.under25, "2.5 alt bitti", {
-    strong: 5,
-    min: 3,
-    bothStrong: 4,
-  }),
   pairRule("btts", "Karşılıklı gol ihtimali yüksek", "KG Var", (t) => t.btts, "iki takım da gol attı", {
     strong: 5,
     min: 3,
@@ -198,4 +193,36 @@ export function evaluate(match: Match, pool: Match[]): Pick | null {
   }
   hits.sort((a, b) => b.confidence - a.confidence);
   return { matchId: match.id, hits, home, away };
+}
+
+export interface Recommendation {
+  id: "over25" | "over15";
+  label: string;
+  /** 0–100: iki takımın son maçlarından kaçı bu öneriyle bitmiş */
+  confidence: number;
+  reasons: string[];
+}
+
+/**
+ * Her maç için algoritmanın tek ana önerisi. Bol gol odaklı:
+ * iki takımın son 10 maçının (5+5) en az %60'ı 2.5 üst bittiyse "2.5 Üst", değilse "1.5 Üst".
+ * Güven = o önerinin son 10 maçtaki tutma oranı. Bitince tuttu/tutmadı buna göre işaretlenir.
+ */
+export function recommend(h: TeamForm, a: TeamForm): Recommendation {
+  const total = h.played + a.played;
+  const o25 = (h.over25 + a.over25) / total;
+  if (o25 >= 0.6) {
+    return {
+      id: "over25",
+      label: "2.5 Üst",
+      confidence: Math.round(o25 * 100),
+      reasons: [`${h.name}: ${of(h.over25)} 2.5 üst bitti`, `${a.name}: ${of(a.over25)} 2.5 üst bitti`],
+    };
+  }
+  return {
+    id: "over15",
+    label: "1.5 Üst",
+    confidence: Math.round(((h.over15 + a.over15) / total) * 100),
+    reasons: [`${h.name}: ${of(h.over15)} 1.5 üst bitti`, `${a.name}: ${of(a.over15)} 1.5 üst bitti`],
+  };
 }

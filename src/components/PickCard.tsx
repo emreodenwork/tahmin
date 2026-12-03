@@ -3,17 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { HighlightPick } from "@/lib/matches";
-import { GOAL_RULES } from "@/lib/rules";
 import { ruleOutcome } from "@/lib/ruleOutcome";
 
-export default function PickCard({ p, rank, mode }: { p: HighlightPick; rank: number; mode: "goals" | "rules" }) {
+function Verdict({ id, p }: { id: string; p: HighlightPick }) {
+  const o = ruleOutcome(id, p.match);
+  if (p.match.status === "LIVE") return <span className="hit-res wait">Oynanıyor</span>;
+  if (o == null) return <span className="hit-res wait">Bekliyor</span>;
+  return <span className={`hit-res ${o ? "ok" : "no"}`}>{o ? "✓ Tuttu" : "✗ Tutmadı"}</span>;
+}
+
+export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }) {
   const [open, setOpen] = useState(false);
   const m = p.match;
   const time = new Date(m.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
   const n = p.home.played + p.away.played;
-  const hits = mode === "goals" ? p.hits.filter((h) => GOAL_RULES.has(h.id)) : p.hits;
-  const main = mode === "goals" ? p.goalIndex : hits[0]?.confidence ?? 0;
-  const tone = main >= 80 ? "hot" : main >= 65 ? "warm" : "";
+  const conf = p.rec.confidence;
+  const tone = conf >= 90 ? "hot" : conf >= 75 ? "warm" : "";
+  // Ana öneriyle aynı olmayan diğer tetiklenen kurallar
+  const extra = p.hits.filter((h) => h.id !== p.rec.id);
 
   return (
     <article className={`pcard ${tone}`}>
@@ -28,10 +35,17 @@ export default function PickCard({ p, rank, mode }: { p: HighlightPick; rank: nu
           </small>
         </div>
         <div className="pc-score">
-          <b>%{main}</b>
-          <small>{mode === "goals" ? "Bol gol endeksi" : "Güven"}</small>
+          <b>%{conf}</b>
+          <small>güven</small>
         </div>
       </div>
+
+      <div className="pc-rec">
+        <span className="rec-label">Öneri</span>
+        <span className="rchip big">{p.rec.label}</span>
+        <Verdict id={p.rec.id} p={p} />
+      </div>
+      <ul className="pc-reasons">{p.rec.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
 
       <div className="pc-stats">
         <span><b>{p.avgGoals.toFixed(1)}</b> ort. gol</span>
@@ -40,47 +54,55 @@ export default function PickCard({ p, rank, mode }: { p: HighlightPick; rank: nu
         <span><b>{p.home.over15 + p.away.over15}/{n}</b> 1.5 üst</span>
       </div>
 
-      {hits.length > 0 && (
-        <div className="pc-hits">
-          {hits.map((h) => {
+      {extra.length > 0 && (
+        <div className="pc-extra">
+          <span className="rec-label">Diğer sinyaller</span>
+          {extra.map((h) => {
             const o = ruleOutcome(h.id, m);
             return (
-              <div key={h.id} className="pc-hit">
-                <div className="pc-hit-h">
-                  <span className={`rchip best ${o === true ? "ok" : o === false ? "no" : ""}`}>{h.short}</span>
-                  <b>{h.label}</b>
-                  <span className="conf">%{h.confidence}</span>
-                  {o != null && <span className={`hit-res ${o ? "ok" : "no"}`}>{o ? "✓ Tuttu" : "✗ Tutmadı"}</span>}
-                </div>
-                <ul>{h.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-              </div>
+              <span key={h.id} className="rchip" title={h.reasons.join("\n")}>
+                {h.short} %{h.confidence}
+                {o === true ? " ✓" : o === false ? " ✗" : ""}
+              </span>
             );
           })}
         </div>
       )}
 
       <button className="pc-more" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? "Son maçları gizle" : "Son 5 maçı göster"}
+        {open ? "Ayrıntıları gizle" : "Ayrıntılar ve son 5 maç"}
       </button>
       {open && (
-        <div className="why-form">
-          {[p.home, p.away].map((t) => (
-            <div key={t.name}>
-              <b>{t.name}</b> · {t.wins}G {t.draws}B {t.losses}M · gol {t.scored}-{t.conceded}
-              <div className="mini">
-                {t.matches.map((x) => {
-                  const total = (x.homeScore ?? 0) + (x.awayScore ?? 0);
-                  return (
-                    <span key={x.id} className={total > 2.5 ? "o25" : ""}>
-                      {x.home} {x.homeScore}-{x.awayScore} {x.away}
-                    </span>
-                  );
-                })}
-              </div>
+        <>
+          {extra.length > 0 && (
+            <div className="pc-hits">
+              {extra.map((h) => (
+                <div key={h.id} className="pc-hit">
+                  <div className="pc-hit-h"><b>{h.label}</b> <span className="conf">%{h.confidence}</span></div>
+                  <ul>{h.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+                </div>
+              ))}
             </div>
-          ))}
-          <Link className="why-link" href={`/mac/${encodeURIComponent(m.id)}`}>Maç detayı ›</Link>
-        </div>
+          )}
+          <div className="why-form">
+            {[p.home, p.away].map((t) => (
+              <div key={t.name}>
+                <b>{t.name}</b> · {t.wins}G {t.draws}B {t.losses}M · gol {t.scored}-{t.conceded}
+                <div className="mini">
+                  {t.matches.map((x) => {
+                    const total = (x.homeScore ?? 0) + (x.awayScore ?? 0);
+                    return (
+                      <span key={x.id} className={total > 2.5 ? "o25" : ""}>
+                        {x.home} {x.homeScore}-{x.awayScore} {x.away}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <Link className="why-link" href={`/mac/${encodeURIComponent(m.id)}`}>Maç detayı ›</Link>
+          </div>
+        </>
       )}
     </article>
   );

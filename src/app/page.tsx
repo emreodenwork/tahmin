@@ -5,16 +5,13 @@ import Link from "next/link";
 import type { HighlightsResult } from "@/lib/matches";
 import DayBar from "@/components/DayBar";
 import PickCard from "@/components/PickCard";
-import { useDay, tz } from "@/lib/useDay";
-
-type Mode = "goals" | "rules";
+import { useDay, tz, today } from "@/lib/useDay";
 
 export default function Picks() {
   const [date, setDate] = useDay();
   const [hl, setHl] = useState<HighlightsResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<Mode>("goals");
-  const [showPlayed, setShowPlayed] = useState(true);
+  const [showPlayed, setShowPlayed] = useState(false);
 
   useEffect(() => {
     if (!date) return;
@@ -31,12 +28,20 @@ export default function Picks() {
     };
   }, [date]);
 
+  // Geçmiş günlerde hepsi oynanmış olduğu için bitenler her zaman gösterilir
+  const past = !!date && date < today();
   const list = useMemo(() => {
     let ps = hl?.picks ?? [];
-    if (!showPlayed) ps = ps.filter((p) => p.match.status !== "FINISHED");
-    if (mode === "goals") return [...ps].sort((a, b) => b.goalIndex - a.goalIndex || b.score - a.score).slice(0, 10);
-    return ps.filter((p) => p.hits.length).sort((a, b) => b.score - a.score).slice(0, 10);
-  }, [hl, mode, showPlayed]);
+    if (!past && !showPlayed) ps = ps.filter((p) => p.match.status !== "FINISHED");
+    // Sunucu zaten en güvenliden en güvensize sıralıyor
+    return ps.slice(0, 10);
+  }, [hl, past, showPlayed]);
+
+  const done = list.filter((p) => p.match.status === "FINISHED");
+  const won = done.filter((p) => {
+    const t = (p.match.homeScore ?? 0) + (p.match.awayScore ?? 0);
+    return p.rec.id === "over25" ? t > 2.5 : t > 1.5;
+  }).length;
 
   return (
     <>
@@ -45,47 +50,42 @@ export default function Picks() {
       <div className="hero">
         <h1>Günün Top 10 önerisi</h1>
         <p>
-          Algoritma günün bütün maçlarını tarar, iki takımın son 5 maçına bakar ve en güçlü istatistik
-          sinyallerini sıralar.
+          Algoritma günün 10:00–24:00 arasındaki bütün maçlarını tarar, iki takımın son 5 maçına bakar ve
+          bol gol önerilerini en güvenliden en güvensize sıralar.
         </p>
       </div>
 
       <div className="tabs">
-        <button className={`chip ${mode === "goals" ? "on" : ""}`} onClick={() => setMode("goals")}>
-          ⚽ Bol gol
-        </button>
-        <button className={`chip ${mode === "rules" ? "on" : ""}`} onClick={() => setMode("rules")}>
-          📋 Tüm kurallar
-        </button>
-        <label className="toggle">
-          <input type="checkbox" checked={showPlayed} onChange={(e) => setShowPlayed(e.target.checked)} />
-          Oynanmışları da göster
-        </label>
+        {hl && (
+          <span className="scan">
+            {hl.scanned} maç tarandı, {hl.evaluated} maçta yeterli veri vardı.
+            {done.length > 0 && <> Bitenlerde <b>{won}/{done.length}</b> öneri tuttu.</>}
+          </span>
+        )}
+        {!past && (
+          <label className="toggle">
+            <input type="checkbox" checked={showPlayed} onChange={(e) => setShowPlayed(e.target.checked)} />
+            Bitenleri de göster
+          </label>
+        )}
       </div>
-
-      {hl && (
-        <p className="scan">
-          {hl.scanned} maç tarandı, {hl.evaluated} maçta yeterli veri vardı.
-          {hl.scanned > hl.evaluated && " Diğerlerinde iki takımın da son 5 maçı bulunamadı (kapsam dışı lig veya kupa)."}
-        </p>
-      )}
       {hl?.notes.map((n) => <div key={n} className="note err">{n}</div>)}
 
       {loading && !hl ? (
         <div className="empty">Maçlar taranıyor…</div>
       ) : list.length === 0 ? (
         <div className="empty">
-          {mode === "rules" ? "Bu gün hiçbir kural tetiklenmedi." : "Bu gün için değerlendirilebilecek maç yok."}
+          {hl && hl.picks.length > 0 ? "Bugünün önerilen maçlarının hepsi bitti." : "Bu gün için değerlendirilebilecek maç yok."}
         </div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
-          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} mode={mode} />)}
+          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} />)}
         </div>
       )}
 
       <p className="disclaimer center-t">
-        Bol gol endeksi: 2.5 üst oranı %50, karşılıklı gol oranı %25, maç başı gol ortalaması %25 ağırlıklı.
-        Eğlence için, bahis tavsiyesi değildir. · <Link href="/maclar">Tüm maçlar ›</Link>
+        Güven: önerinin iki takımın son 10 maçında (5+5) kaç kez gerçekleştiği. Eğlence için, bahis tavsiyesi
+        değildir. · <Link href="/maclar">Tüm maçlar ›</Link>
       </p>
     </>
   );

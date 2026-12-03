@@ -7,7 +7,6 @@ export function ruleOutcome(id: string, m: Match): boolean | null {
   switch (id) {
     case "over25": return t > 2.5;
     case "over15": return t > 1.5;
-    case "under25": return t < 2.5;
     case "btts": return h > 0 && a > 0;
     case "home": return h > a;
     case "away": return a > h;

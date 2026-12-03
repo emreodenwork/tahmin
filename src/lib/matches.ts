@@ -1,9 +1,10 @@
 import type { Match, Provider } from "./types";
+import { DAY_START_HOUR, localHour } from "./dates";
 import { footballData } from "./providers/footballData";
 import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
 import { demo } from "./providers/demo";
-import { evaluate, goalIndex, avgGoals, type Pick } from "./rules";
+import { evaluate, goalIndex, avgGoals, recommend, type Pick, type Recommendation } from "./rules";
 
 // Öncelik sırası: aynı maç birden çok kaynakta varsa ilk kaynaktaki kayıt kalır.
 const PROVIDERS: Provider[] = [footballData, apiFootball, theSportsDb];
@@ -32,7 +33,9 @@ export interface MatchesResult {
 export async function getMatches(date: string, tz: string): Promise<MatchesResult> {
   const active = process.env.DEMO === "1" ? [] : PROVIDERS.filter((p) => p.enabled());
   if (active.length === 0) {
-    const matches = (await demo.getMatches(date, tz)).sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+    const matches = (await demo.getMatches(date, tz))
+      .filter((m) => localHour(m.utcDate, tz) >= DAY_START_HOUR)
+      .sort((a, b) => a.utcDate.localeCompare(b.utcDate));
     return { matches, sources: ["Demo"], errors: [], demo: true };
   }
   const settled = await Promise.allSettled(active.map((p) => p.getMatches(date, tz)));
@@ -45,6 +48,8 @@ export async function getMatches(date: string, tz: string): Promise<MatchesResul
       return;
     }
     for (const m of s.value) {
+      // Gece 00:00–10:00 arası maçlar güne dahil değil
+      if (localHour(m.utcDate, tz) < DAY_START_HOUR) continue;
       const k = dedupeKey(m);
       if (seen.has(k)) continue;
       seen.add(k);
@@ -78,6 +83,8 @@ export interface HighlightPick extends Pick {
   goalIndex: number;
   /** Son 5 maçlarda maç başı toplam gol ortalaması */
   avgGoals: number;
+  /** Algoritmanın ana önerisi ve güveni; sıralama buna göre */
+  rec: Recommendation;
 }
 
 export interface HighlightsResult {
@@ -115,10 +122,17 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
       score: p.hits.length ? p.hits[0].confidence + (p.hits.length - 1) * 2 : 0,
       goalIndex: goalIndex(p.home, p.away),
       avgGoals: Math.round(avgGoals(p.home, p.away) * 10) / 10,
+      rec: recommend(p.home, p.away),
     });
   }
   const evaluated = picks.length;
-  picks.sort((a, b) => b.goalIndex - a.goalIndex || b.score - a.score);
+  // En güvenliden en güvensize; eşitlikte 2.5 üst önerisi ve bol gol endeksi öne geçer
+  picks.sort(
+    (a, b) =>
+      b.rec.confidence - a.rec.confidence ||
+      Number(b.rec.id === "over25") - Number(a.rec.id === "over25") ||
+      b.goalIndex - a.goalIndex,
+  );
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
     p.home = { ...p.home, matches: p.home.matches.map(slim) };

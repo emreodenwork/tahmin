@@ -229,3 +229,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .tabs .toggle { margin-left: 0; }
   .pc-score b { font-size: 24px; }
 }
+.pc-rec { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.rec-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.rchip.big { font-size: 14px; padding: 4px 12px; background: var(--outcome); color: #1b1400; }
+.hit-res.wait { color: var(--muted); font-weight: 600; }
+.pc-reasons { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+.pc-extra { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.tabs .scan { margin: 0; }

@@ -29,3 +29,11 @@ export function isValidTz(tz: string | null): tz is string {
     return false;
   }
 }
+
+/** Günün başladığı yerel saat: "Bugün" 10:00'da başlar, 24:00'te biter */
+export const DAY_START_HOUR = 10;
+
+export function localHour(iso: string, tz: string): number {
+  const h = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+  return Number(h);
+}

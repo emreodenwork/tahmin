@@ -66,15 +66,23 @@ export const apiFootball: Provider = {
   name: "API-Football",
   enabled: () => !!process.env.API_FOOTBALL_KEY,
   async getMatches(date, tz) {
-    // Günlük 100 istek sınırı için gün listesi 5 dk önbellekte
-    const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", 300);
+    // Günlük 100 istek sınırı: bugünün listesi 10 dk, diğer günler 1 saat önbellekte
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const ttl = Math.abs(Date.parse(date) - Date.parse(todayStr)) <= 86_400_000 ? 600 : 3600;
+    const list = await get(new URLSearchParams({ date, timezone: tz }).toString(), "/fixtures", ttl);
     return list.map(toMatch);
   },
   async getRecentPool(_date, today) {
     // Günde 100 istek sınırı yüzünden sadece seçili liglerin sezon maçlarını çekiyoruz
-    // (lig başına tek istek, 6 saat önbellek). Varsayılan 203 = Süper Lig.
+    // (lig başına tek istek, 6 saat önbellek; sadece o gün maçı olan ligler).
+    // Varsayılan: 203 Süper Lig, 204 1. Lig, 206 Türkiye Kupası, 2 Şampiyonlar Ligi,
+    // 3 Avrupa Ligi, 848 Konferans Ligi. Takım kimlikleri ortak olduğu için bir Türk takımının
+    // lig ve Avrupa maçları birlikte son 5 maça girer.
     const allowed = new Set(
-      (process.env.API_FOOTBALL_FORM_LEAGUES ?? "203").split(",").map((s) => s.trim()).filter(Boolean),
+      (process.env.API_FOOTBALL_FORM_LEAGUES ?? "203,204,206,2,3,848")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
     );
     const leagues = new Map<string, string>();
     for (const m of today) {
