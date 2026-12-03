@@ -14,9 +14,11 @@ const PROVIDERS: Provider[] = [footballData, theSportsDb, apiFootball];
 function norm(s: string) {
   return s
     .toLocaleLowerCase("tr")
+    .replace(/ı/g, "i")
+    .replace(/\./g, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/\b(fc|cf|sk|as|ac|afc|jk|fk|sc|a\.s\.)\b/g, "")
+    .replace(/\b(fc|cf|sk|as|ac|afc|jk|fk|sc|spor kulubu)\b/g, "")
     .replace(/[^a-z0-9]/g, "");
 }
 
@@ -113,10 +115,20 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
       notes.push(`${providers[i].name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
     }
   });
+  const byName = nameIndex(pool);
   const picks: HighlightPick[] = [];
   for (const m of day.matches) {
     if (m.status === "POSTPONED") continue;
-    const p = evaluate(m, pool);
+    // Önce kaynağın kendi takım kimlikleriyle, olmazsa takım adıyla diğer kaynakların verisinde ara
+    let p = evaluate(m, pool);
+    if (!p) {
+      const h = byName(m.home);
+      const a = byName(m.away);
+      if (h && a) {
+        p = evaluate({ ...m, home: h, away: a, homeId: undefined, awayId: undefined }, pool);
+        if (p) p = { ...p, home: { ...p.home, name: m.home }, away: { ...p.away, name: m.away }, hits: p.hits.map((x) => ({ ...x, reasons: x.reasons.map((r) => r.replace(h, m.home).replace(a, m.away)) })) };
+      }
+    }
     if (!p) continue;
     picks.push({
       ...p,
@@ -154,5 +166,28 @@ function slim(m: Match): Match {
     away: m.away,
     homeScore: m.homeScore,
     awayScore: m.awayScore,
+  };
+}
+
+/**
+ * Takım adını havuzdaki adla eşleştirir (kaynaklar arası). "Gençlerbirliği S.K." ile
+ * "Gençlerbirliği" gibi farkları tolere eder; en az 5 harflik baştan ya da sondan eşleşme gerekir
+ * ("Başakşehir" ↔ "İstanbul Başakşehir").
+ */
+function nameIndex(pool: Match[]) {
+  const names = new Map<string, string>();
+  for (const m of pool) {
+    names.set(norm(m.home), m.home);
+    names.set(norm(m.away), m.away);
+  }
+  const keys = [...names.keys()];
+  return (name: string): string | undefined => {
+    const k = norm(name);
+    if (k.length < 4) return undefined;
+    const exact = names.get(k);
+    if (exact) return exact;
+    const cands = keys.filter((x) => x.length >= 5 && k.length >= 5 && (x.startsWith(k) || k.startsWith(x) || x.endsWith(k) || k.endsWith(x)));
+    // Birden fazla aday varsa (ör. "Galatasaray" ve "Galatasaray U19") belirsiz say
+    return cands.length === 1 ? names.get(cands[0]) : undefined;
   };
 }

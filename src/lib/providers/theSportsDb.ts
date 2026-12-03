@@ -135,10 +135,20 @@ export const theSportsDb: Provider = {
     const ids = new Set(today.filter((m) => m.source === "TheSportsDB").map((m) => m.leagueId));
     const notes: string[] = [];
     const pool: Match[] = [];
+    // Süper Lig her gün yüklenir: başka kaynaktan gelen maçlarda (ör. API-Football'daki
+    // Türkiye Kupası) Süper Lig takımlarının formu takım adıyla eşleştirilir.
+    const ALWAYS = "4339";
     for (const l of leagues()) {
-      if (!ids.has(l)) continue;
-      const dayEvents = await events(`eventsday.php?d=${date}&l=${l}`, 300).catch(() => [] as TsdbEvent[]);
-      const round = Number(dayEvents[0]?.intRound);
+      let round = 0;
+      if (ids.has(l)) {
+        const dayEvents = await events(`eventsday.php?d=${date}&l=${l}`, 300).catch(() => [] as TsdbEvent[]);
+        round = Number(dayEvents[0]?.intRound);
+      } else if (l === ALWAYS) {
+        // Son oynanan hafta + 1 (eventspastleague ücretsiz anahtarla son 15 maçı verir)
+        const past = await events(`eventspastleague.php?id=${l}`, 3600).catch(() => [] as TsdbEvent[]);
+        const last = Math.max(0, ...past.filter((e) => toIso(e) < date + "T23:59").map((e) => Number(e.intRound) || 0));
+        round = last ? last + 1 : 0;
+      }
       if (!round) continue;
       for (let r = round - 1; r >= Math.max(1, round - 5); r--) {
         try {
