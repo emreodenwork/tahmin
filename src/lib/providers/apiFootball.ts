@@ -47,7 +47,10 @@ async function get(params: string, path = "/fixtures", revalidate = 900): Promis
     headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY! },
     next: { revalidate },
   });
-  if (!res.ok) throw new Error(`API-Football ${res.status}`);
+  if (!res.ok) {
+    const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    throw new Error(`API-Football ${res.status} ${body}`);
+  }
   const data: { response: AfFixture[]; errors?: unknown } = await res.json();
   if (data.errors && Object.keys(data.errors as object).length) {
     throw new Error(`API-Football: ${JSON.stringify(data.errors)}`);
