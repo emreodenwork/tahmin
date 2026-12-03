@@ -24,7 +24,7 @@ function OddsBadge({ odds, conf, bookmaker }: { odds: number; conf: number; book
   );
 }
 
-export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }) {
+export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank: number; featured?: boolean }) {
   const [open, setOpen] = useState(false);
   const m = p.match;
   const time = new Date(m.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -35,7 +35,12 @@ export default function PickCard({ p, rank }: { p: HighlightPick; rank: number }
   const extra = p.hits;
 
   return (
-    <article className={`pcard ${tone}`}>
+    <article className={`pcard ${tone} ${featured ? "featured" : ""}`}>
+      {featured && (
+        <span className="sticker" title="Günün en yüksek güvenli 2 önerisinden biri">
+          ★ Önerilen
+        </span>
+      )}
       <div className="pc-top">
         <span className="pc-rank">{rank}</span>
         <div className="pc-teams">

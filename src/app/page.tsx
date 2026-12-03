@@ -38,6 +38,9 @@ export default function Picks() {
     return ps.slice(0, 10);
   }, [hl, past, showPlayed]);
 
+  // Günün en güvenli 2 önerisi "Önerilen" etiketi alır (bitenler gizlense de aynı 2 maç kalır)
+  const featured = useMemo(() => new Set((hl?.picks ?? []).slice(0, 2).map((p) => p.matchId)), [hl]);
+
   const done = list.filter((p) => p.match.status === "FINISHED");
   const won = done.filter((p) => ruleOutcome(p.rec.id, p.match) === true).length;
 
@@ -78,7 +81,7 @@ export default function Picks() {
         </div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
-          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} />)}
+          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} featured={featured.has(p.matchId)} />)}
         </div>
       )}
 

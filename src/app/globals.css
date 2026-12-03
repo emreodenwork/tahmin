@@ -202,6 +202,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .plist { display: flex; flex-direction: column; gap: 12px; }
 .plist.dim { opacity: 0.5; }
 .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.plist .pcard.featured { position: relative; border: 2px solid #f5b301; box-shadow: 0 0 0 4px color-mix(in srgb, #f5b301 18%, transparent); margin-top: 8px; }
+.sticker { position: absolute; top: -12px; left: 14px; background: #f5b301; color: #2b1d00; font-size: 12px; font-weight: 900; letter-spacing: .3px; padding: 3px 10px; border-radius: 999px; transform: rotate(-3deg); box-shadow: 0 2px 6px rgba(0,0,0,.18); text-transform: uppercase; }
 .pcard.hot { border-color: color-mix(in srgb, var(--live) 55%, var(--line)); }
 .pcard.warm { border-color: color-mix(in srgb, var(--outcome) 55%, var(--line)); }
 .pc-top { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; }
