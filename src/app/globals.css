@@ -290,3 +290,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .odds .val { font-weight: 700; font-size: 12px; padding: 2px 6px; border-radius: 6px; }
 .odds .val.pos { color: var(--exact); background: color-mix(in srgb, var(--exact) 14%, transparent); }
 .odds .val.neg { color: var(--miss); background: color-mix(in srgb, var(--miss) 14%, transparent); }
+
+.kform select { height: 36px; border: 1px solid var(--line); background: var(--input); color: var(--ink); border-radius: 8px; padding: 0 8px; font: inherit; font-weight: 600; }
+.kform button:disabled { opacity: .5; }
+.mybet { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mybet .up { color: var(--exact); } .mybet .down { color: var(--live); }
+.mb-act { display: flex; gap: 2px; }
+.mb-act button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; width: 28px; height: 28px; }
+@media (max-width: 560px) { .mybet { grid-template-columns: auto 1fr; } .mybet > b, .mb-act { grid-column: 2; } }

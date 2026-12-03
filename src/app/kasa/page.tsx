@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { KarneResult } from "@/lib/backtest";
 import type { Market } from "@/lib/model";
 import { tz } from "@/lib/useDay";
+import MyBets from "@/components/MyBets";
 
 // Sanal kasa simülasyonu: gerçek para yok. Son 30 günün Top 10 önerileri, her maçtan önceki
 // veriyle hesaplanmış ve gerçek sonuçlarıyla oynanmış gibi kasa hareketi çıkarılır.
@@ -125,15 +126,18 @@ export default function Kasa() {
   return (
     <>
       <div className="hero">
-        <h1>Sanal kasa</h1>
+        <h1>Kasa</h1>
         <p>
-          Gerçek para yok, sadece deneme. Algoritmanın son 30 gündeki Top önerilerine her gün kasanın belli bir
+          Üstte oynadığın maçları kaydedip kasanı takip edebilirsin. Alttaki simülasyon ise gerçek para olmadan,
+          algoritmanın son 30 gündeki Top önerilerine her gün kasanın belli bir
           yüzdesiyle basılsaydı kasa nereye giderdi, gerçek maç sonuçlarıyla gösterir.
         </p>
       </div>
 
+      <MyBets />
+
       <section className="league">
-        <h2><span>Ayarlar</span></h2>
+        <h2><span>Simülasyon ayarları</span></h2>
         <div className="kform">
           <label>Başlangıç kasası (₺)<input type="number" value={s.start} onChange={(e) => set({ start: num(e.target.value, 5000) })} /></label>
           <label>Hedef (₺)<input type="number" value={s.target} onChange={(e) => set({ target: num(e.target.value, 7500) })} /></label>
