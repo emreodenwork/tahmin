@@ -71,7 +71,7 @@ export default function Picks() {
           </label>
         )}
       </div>
-      {hl?.notes.map((n) => <div key={n} className="note err">{n}</div>)}
+      {hl?.notes.map((n) => <div key={n} className="note">{n}</div>)}
 
       {loading && !hl ? (
         <div className="empty">Maçlar taranıyor…</div>

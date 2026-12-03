@@ -42,18 +42,26 @@ function toMatch(f: AfFixture): Match {
   };
 }
 
+/** API-Football hata yanıtını kısa, anlaşılır bir Türkçe nota çevirir */
+function afError(errors: unknown): Error {
+  const raw = JSON.stringify(errors);
+  if (/suspend/i.test(raw)) return new Error("hesap askıya alınmış. Kupa maçları ve oranlar şimdilik gösterilmiyor.");
+  if (/request limit|requests/i.test(raw)) return new Error("günlük istek hakkı doldu. Kupa maçları ve oranlar yarın geri gelir.");
+  if (/token|key/i.test(raw)) return new Error("API anahtarı geçersiz. Vercel'deki API_FOOTBALL_KEY kontrol edilmeli.");
+  return new Error(raw.slice(0, 160));
+}
+
 async function get(params: string, path = "/fixtures", revalidate = 900): Promise<AfFixture[]> {
   const res = await fetch(`${BASE}${path}?${params}`, {
     headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY! },
     next: { revalidate },
   });
   if (!res.ok) {
-    const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
-    throw new Error(`API-Football ${res.status} ${body}`);
+    throw new Error(res.status === 403 || res.status === 401 ? "API anahtarı reddedildi." : `bağlantı hatası (${res.status}).`);
   }
   const data: { response: AfFixture[]; errors?: unknown } = await res.json();
   if (data.errors && Object.keys(data.errors as object).length) {
-    throw new Error(`API-Football: ${JSON.stringify(data.errors)}`);
+    throw afError(data.errors);
   }
   return data.response;
 }
@@ -165,7 +173,7 @@ export async function getOdds(fixtureId: string): Promise<Odds | null> {
   });
   if (!res.ok) throw new Error(`API-Football odds ${res.status}`);
   const j = (await res.json()) as AfOddsResp & { errors?: unknown };
-  if (j.errors && Object.keys(j.errors as object).length) throw new Error(`API-Football odds: ${JSON.stringify(j.errors)}`);
+  if (j.errors && Object.keys(j.errors as object).length) throw afError(j.errors);
   const b = j.response?.[0]?.bookmakers?.[0];
   if (!b) return null;
   const val = (betId: number, v: string) => {

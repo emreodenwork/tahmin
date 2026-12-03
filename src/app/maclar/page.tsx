@@ -126,7 +126,7 @@ export default function Matches() {
         </div>
       )}
       {data?.errors.map((e) => (
-        <div key={e} className="note err">{e}</div>
+        <div key={e} className="note">{e}</div>
       ))}
 
       {loading && !data ? (
