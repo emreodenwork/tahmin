@@ -22,9 +22,10 @@ function norm(s: string) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function dedupeKey(m: Match) {
-  // Takım adları kaynaktan kaynağa değişebildiği için ev sahibinin ilk 5 harfi + saat
-  return `${norm(m.home).slice(0, 5)}|${norm(m.away).slice(0, 5)}|${m.utcDate.slice(0, 13)}`;
+/** Aynı maçın farklı kaynaklardaki kayıtları: aynı başlama saati ve ev sahibi ya da deplasman adı tutuyor */
+function dedupeKeys(m: Match) {
+  const t = m.utcDate.slice(0, 16);
+  return [`${t}|h:${norm(m.home).slice(0, 5)}`, `${t}|a:${norm(m.away).slice(0, 5)}`];
 }
 
 export interface MatchesResult {
@@ -54,9 +55,9 @@ export async function getMatches(date: string, tz: string): Promise<MatchesResul
     for (const m of s.value) {
       // Gece 00:00–10:00 arası maçlar güne dahil değil
       if (localHour(m.utcDate, tz) < DAY_START_HOUR) continue;
-      const k = dedupeKey(m);
-      if (seen.has(k)) continue;
-      seen.add(k);
+      const ks = dedupeKeys(m);
+      if (ks.some((k) => seen.has(k))) continue;
+      ks.forEach((k) => seen.add(k));
       matches.push(m);
     }
   });
@@ -121,7 +122,8 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
     if (m.status === "POSTPONED") continue;
     // Önce kaynağın kendi takım kimlikleriyle, olmazsa takım adıyla diğer kaynakların verisinde ara
     let p = evaluate(m, pool);
-    if (!p) {
+    // Ad eşleştirmesi sadece Türkiye maçlarında (Türkiye Kupası vb.) ve altyapı/rezerv takımları hariç
+    if (!p && /turkey|türkiye/i.test(m.country ?? "") && !YOUTH.test(m.home) && !YOUTH.test(m.away)) {
       const h = byName(m.home);
       const a = byName(m.away);
       if (h && a) {
@@ -168,6 +170,8 @@ function slim(m: Match): Match {
     awayScore: m.awayScore,
   };
 }
+
+const YOUTH = /\b(u\d{2}|res\.?|reserves?|ii|b|women|kadın|w)\b/i;
 
 /**
  * Takım adını havuzdaki adla eşleştirir (kaynaklar arası). "Gençlerbirliği S.K." ile
