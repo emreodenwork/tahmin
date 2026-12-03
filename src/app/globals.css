@@ -259,3 +259,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .brand { font-size: 17px; }
   .topbar nav { gap: 10px; font-size: 13px; }
 }
+
+/* Sanal kasa */
+.kform { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; padding: 12px 14px; align-items: end; }
+.kform label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.kform input { height: 36px; border: 1px solid var(--line); background: var(--input); color: var(--ink); border-radius: 8px; padding: 0 10px; font: inherit; font-weight: 700; }
+.tile b.up { color: var(--exact); }
+.tile b.down { color: var(--live); }
+.kchart { width: 100%; height: auto; display: block; }
+.kchart .ct { stroke: var(--outcome); stroke-dasharray: 6 4; stroke-width: 1.5; }
+.kchart .cs { stroke: var(--line); stroke-width: 1; }
+.kchart .cl { fill: var(--muted); font-size: 11px; }
+.kchart .c1 { stroke: var(--accent); stroke-width: 2.5; }
+.kchart .c2 { stroke: var(--live); stroke-width: 2; opacity: 0.8; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; }
+.legend .l1::before { background: var(--accent); }
+.legend .l2::before { background: var(--live); }
+.legend .l3::before { background: var(--outcome); }
+.kday { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.kday summary { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; cursor: pointer; font-size: 14px; }
+.kday summary span:nth-child(2) { color: var(--muted); }
+.kbet { font-size: 13px; color: var(--muted); padding: 2px 0 2px 12px; }

@@ -20,12 +20,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/">Öneriler</Link>
               <Link href="/maclar">Maçlar</Link>
               <Link href="/karne">Karne</Link>
-              <Link href="/istatistik">Tahminlerim</Link>
+              <Link href="/kasa">Kasa</Link>
             </nav>
           </div>
         </header>
         <main className="wrap">{children}</main>
-        <footer className="wrap foot">Keyif için. Bahis yok, para yok, sadece tahmin.</footer>
+        <footer className="wrap foot">
+          Keyif için. Gerçek para yok, sadece tahmin. · <Link href="/istatistik">Kendi skor tahminlerim</Link>
+        </footer>
       </body>
     </html>
   );

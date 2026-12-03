@@ -24,6 +24,8 @@ export interface KarneResult {
   byBand: { band: string; all: Tally }[];
   daily: { date: string; top10: Tally }[];
   best: { date: string; text: string; ok: boolean }[];
+  /** Kasa simülasyonu için gün gün Top 10 (eskiden yeniye) */
+  picksByDay: { date: string; picks: { market: Market; confidence: number; ok: boolean; text: string }[] }[];
   notes: string[];
   demo: boolean;
 }
@@ -85,6 +87,7 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
     byBand: BANDS.map(([lo, hi]) => ({ band: hi > 100 ? `%${lo}+` : lo === 0 ? `%60 altı` : `%${lo}–${hi - 1}`, all: { n: 0, hit: 0 } })),
     daily: [],
     best: [],
+    picksByDay: [],
     notes,
     demo: demoMode,
   };
@@ -104,6 +107,7 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
     }
     sortPicks(picks);
     const day: Tally = { n: 0, hit: 0 };
+    const dayPicks: KarneResult["picksByDay"][number]["picks"] = [];
     picks.forEach((p, i) => {
       const ok = ruleOutcome(p.rec.id, p.match);
       if (ok != null) {
@@ -112,6 +116,7 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
         const band = res.byBand[BANDS.findIndex(([lo, hi]) => p.rec.confidence >= lo && p.rec.confidence < hi)];
         if (band) add(band.all, ok);
         if (i < 10) {
+          dayPicks.push({ market: p.rec.id, confidence: p.rec.confidence, ok, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} (MS ${p.match.homeScore}-${p.match.awayScore})` });
           add(res.top10, ok);
           add(mk(p.rec.id).top10, ok);
           add(day, ok);
@@ -127,6 +132,7 @@ export async function getKarne(tz: string, days = 30): Promise<KarneResult> {
       }
     });
     if (day.n) res.daily.push({ date: d, top10: day });
+    if (dayPicks.length) res.picksByDay.unshift({ date: d, picks: dayPicks });
   }
   res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
   res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));
