@@ -181,7 +181,10 @@ export function avgGoals(h: TeamForm, a: TeamForm) {
 }
 
 /** Yeterli veri varsa maçı değerlendirir (kural tetiklenmese bile form bilgisini döner) */
-export function evaluate(match: Match, pool: Match[]): Pick | null {
+export function evaluate(match: Match, allPool: Match[]): Pick | null {
+  // Takım kimlikleri kaynağa özel (football-data'daki 99 ile API-Football'daki 99 farklı takımlar),
+  // bu yüzden kimlikle arıyorsak sadece aynı kaynağın maçlarına bakılır.
+  const pool = match.homeId || match.awayId ? allPool.filter((x) => x.source === match.source) : allPool;
   const home = teamForm(match.home, match.homeId, pool, match.utcDate);
   const away = teamForm(match.away, match.awayId, pool, match.utcDate);
   // Yeterli veri yoksa (sezon başı, kapsam dışı kupa vb.) değerlendirme yapma
