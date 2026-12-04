@@ -5,8 +5,9 @@ import { demo } from "./providers/demo";
 import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
 import { MANUAL_PICKS } from "@/data/manualPicks";
-import { readPicks, writePicks } from "./store";
+import { readPicks, writePicks, storeEnabled } from "./store";
 import { MIN_PICK } from "./matchesClient";
+import { loadBook } from "./kasa";
 
 // Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
 // önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
@@ -50,6 +51,8 @@ export interface KarneRow {
   odds?: number;
   score?: string;
   live?: boolean;
+  /** Kasada oynandıysa: basılan ve oran */
+  played?: { stake: number; odds: number };
   /** true tuttu, false tutmadı, null bekliyor */
   ok: boolean | null;
 }
@@ -269,7 +272,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   }
   // Kaynağı düşmüş ama verilmiş öneriler (elle girilen sonuçlarla)
   for (const mp of MANUAL_PICKS) {
-    if (!dates.includes(mp.date) || res.demo || mp.confidence < MIN_PICK) continue;
+    if (!dates.includes(mp.date) || res.demo) continue;
     const text = `${mp.home} – ${mp.away}: ${mp.label} (MS ${mp.score})`;
     let day = res.picksByDay.find((d) => d.date === mp.date);
     if (day?.picks.some((p) => p.text.startsWith(`${mp.home} – ${mp.away}`))) continue;
@@ -296,6 +299,21 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     }
     add(dly.top10, mp.ok);
     if (!res.best.some((b) => b.date === mp.date)) res.best.push({ date: mp.date, text, ok: mp.ok });
+  }
+  // Kasada oynananları işaretle
+  if (!res.demo && storeEnabled()) {
+    try {
+      const book = await loadBook();
+      const norm = (x: string) => x.toLocaleLowerCase("tr").normalize("NFD").replace(/[^a-z0-9]/g, "");
+      const same = (a: string, b: string) => {
+        const x = norm(a), y = norm(b);
+        return !!x && !!y && (x.startsWith(y.slice(0, 5)) || y.startsWith(x.slice(0, 5)));
+      };
+      for (const b of book.bets) {
+        const r = res.rows.find((r) => r.date === b.date && same(r.home, b.home) && same(r.away, b.away));
+        if (r) r.played = { stake: (r.played?.stake ?? 0) + b.stake, odds: b.odds };
+      }
+    } catch {}
   }
   res.rows.sort((a, b) => b.date.localeCompare(a.date) || a.utcDate.localeCompare(b.utcDate));
   res.markets = [...recMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, t })).sort((a, b) => b.t.n - a.t.n);
