@@ -38,7 +38,6 @@ export default function Karne() {
   const miss = done.length - hit;
   const wait = rows.length - done.length;
   const acc = done.length ? (hit / done.length) * 100 : 0;
-  const expected = done.length ? done.reduce((t, r) => t + r.confidence, 0) / done.length : 0;
   const withOdds = done.filter((r) => r.odds);
   const avgOdds = withOdds.length ? withOdds.reduce((t, r) => t + r.odds!, 0) / withOdds.length : null;
   const units = withOdds.reduce((t, r) => t + (r.ok ? r.odds! - 1 : -1), 0);
@@ -77,7 +76,6 @@ export default function Karne() {
             <div><span>Tuttu</span><b className="g">{hit}</b></div>
             <div><span>Tutmadı</span><b className="r">{miss}</b></div>
             <div><span>Bekleyen</span><b>{wait}</b></div>
-            <div><span>Beklenen</span><b>%{Math.round(expected)}</b></div>
             {played.length > 0 && (
               <div className="pl"><span>Oynadığın</span><b>{playedDone ? `${playedHit} / ${playedDone}` : `${played.length} maç`}</b></div>
             )}
