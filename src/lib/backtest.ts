@@ -322,7 +322,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       }
     } catch {}
   }
-  res.rows.sort((a, b) => b.date.localeCompare(a.date) || a.utcDate.localeCompare(b.utcDate));
+  res.rows.sort((a, b) => b.date.localeCompare(a.date) || b.confidence - a.confidence || a.utcDate.localeCompare(b.utcDate));
   res.markets = [...recMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, t })).sort((a, b) => b.t.n - a.t.n);
   res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
   res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));
