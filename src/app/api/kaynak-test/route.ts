@@ -14,9 +14,9 @@ export async function GET(req: NextRequest) {
         continue;
       }
       const j = await r.json();
-      out[lg] = (j.events ?? []).slice(0, 3).map((e: { name: string; competitions: { status: { type: { name: string } }; competitors: { score: string }[]; odds?: unknown[] }[] }) => {
+      out[lg] = (j.events ?? []).slice(0, 1).map((e: { name: string; competitions: { status: { type: { name: string } }; competitors: { score: string }[]; odds?: unknown[] }[] }) => {
         const c = e.competitions[0];
-        return { n: e.name, s: c.status.type.name, sc: c.competitors.map((x) => x.score).join("-"), odds: c.odds ? JSON.stringify(c.odds[0]).slice(0, 400) : null };
+        return { n: e.name, s: c.status.type.name, sc: c.competitors.map((x) => x.score).join("-"), odds: c.odds ? JSON.stringify(c.odds[0], (k, v) => (k === "link" || k === "links" || k === "href" ? undefined : v)).slice(0, 1500) : null };
       });
     } catch (e) {
       out[lg] = `ERR ${e instanceof Error ? e.message : e}`;
