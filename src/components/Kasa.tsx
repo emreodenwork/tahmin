@@ -10,6 +10,12 @@ const tl = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 0, 
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 const profit = (x: Bet) => (x.ok === true ? x.stake * (x.odds - 1) : x.ok === false ? -x.stake : 0);
 
+// Bir maç için seçilebilecek tipler: ana öneri ve %75 üstü diğer sinyaller
+const tips = (p: HighlightPick) => [
+  { id: p.rec.id as string, label: p.rec.label },
+  ...p.hits.filter((h) => h.confidence >= MIN_PICK && h.id !== p.rec.id).map((h) => ({ id: h.id as string, label: h.short })),
+];
+
 async function post(body: unknown): Promise<Book> {
   const r = await fetch("/api/kasa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json();
@@ -24,6 +30,7 @@ export default function Kasa() {
   const [picks, setPicks] = useState<HighlightPick[]>([]);
   const [sel, setSel] = useState("");
   const [odds, setOdds] = useState("");
+  const [tip, setTip] = useState("");
   const [stake, setStake] = useState("");
 
   useEffect(() => {
@@ -53,12 +60,14 @@ export default function Kasa() {
     const o = Number(odds.replace(",", "."));
     const s = Number(stake.replace(",", "."));
     if (!p || !(o > 1) || !(s > 0)) return;
+    const m = tips(p).find((t) => t.id === tip) ?? tips(p)[0];
     run({
       action: "add",
-      bet: { matchId: p.matchId, date: today(), utcDate: p.match.utcDate, home: p.match.home, away: p.match.away, market: p.rec.id, label: p.rec.label, odds: o, stake: s },
+      bet: { matchId: p.matchId, date: today(), utcDate: p.match.utcDate, home: p.match.home, away: p.match.away, market: m.id, label: m.label, odds: o, stake: s },
     }).then(() => {
       setAdding(false);
       setSel("");
+      setTip("");
       setOdds("");
       setStake("");
     });
@@ -118,12 +127,23 @@ export default function Kasa() {
             <select value={sel} onChange={(e) => {
               setSel(e.target.value);
               const p = picks.find((x) => x.matchId === e.target.value);
-              setOdds(p?.odds?.rec ? String(p.odds.rec) : "");
+              setTip(p ? p.rec.id : "");
+              setOdds(p?.odds?.rec && !p.odds.est ? String(p.odds.rec) : "");
             }}>
               <option value="">Bugünün önerilerinden seç…</option>
               {picks.map((p) => <option key={p.matchId} value={p.matchId}>{p.match.home} - {p.match.away} · {p.rec.label}</option>)}
             </select>
           </label>
+          {sel && (() => {
+            const p = picks.find((x) => x.matchId === sel);
+            return p ? (
+              <label>Tip
+                <select value={tip} onChange={(e) => { setTip(e.target.value); setOdds(""); }}>
+                  {tips(p).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </label>
+            ) : null;
+          })()}
           <label>Oran<input inputMode="decimal" placeholder="1.31" value={odds} onChange={(e) => setOdds(e.target.value)} /></label>
           <label>Basılan (₺)<input inputMode="decimal" placeholder="500" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
           <button className="chip on" onClick={add} disabled={!sel || !odds || !stake}>Kaydet</button>
