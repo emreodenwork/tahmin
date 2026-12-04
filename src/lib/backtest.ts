@@ -205,7 +205,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
         add(mk(sp.market).top10, ok);
         add(day, ok);
         rec(sp.market, ok);
-        for (const sg of sp.signals ?? []) {
+        for (const sg of (sp.signals ?? []).filter((x) => x.confidence >= MIN_PICK)) {
           const o = m ? ruleOutcome(sg.market, m) : null;
           if (o != null && m?.status === "FINISHED" && sg.ok !== o) {
             sg.ok = o;

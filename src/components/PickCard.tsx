@@ -95,15 +95,6 @@ export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank
         </div>
       )}
 
-      {p.others && p.others.length > 0 && (
-        <div className="pc-extra pc-others">
-          <span className="rec-label">Diğer tahminler</span>
-          {p.others.map((o) => (
-            <span key={o.id} className="rchip dim">{o.short} %{o.confidence}</span>
-          ))}
-        </div>
-      )}
-
       <button className="pc-more" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? "Ayrıntıları gizle" : "Ayrıntılar ve son maçlar"}
       </button>

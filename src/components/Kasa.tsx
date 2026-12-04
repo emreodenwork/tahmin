@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { HighlightsResult, HighlightPick } from "@/lib/matches";
 import type { Book, Bet } from "@/lib/kasa";
 import { tz, today } from "@/lib/useDay";
+import { MIN_PICK } from "@/lib/matchesClient";
 
 const tl = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₺";
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
@@ -41,7 +42,7 @@ export default function Kasa() {
     if (!adding || picks.length) return;
     fetch(`/api/highlights?date=${today()}&tz=${encodeURIComponent(tz)}`)
       .then((r) => r.json())
-      .then((j: HighlightsResult) => setPicks(j.picks.filter((p) => p.match.status !== "FINISHED")))
+      .then((j: HighlightsResult) => setPicks(j.picks.filter((p) => p.match.status !== "FINISHED" && p.rec.confidence >= MIN_PICK)))
       .catch(() => undefined);
   }, [adding, picks.length]);
 

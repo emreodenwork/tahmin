@@ -124,7 +124,7 @@ export interface HighlightsResult {
   notes: string[];
 }
 
-const SIGNAL_MIN = 70;
+const SIGNAL_MIN = MIN_PICK;
 import { MIN_PICK } from "./matchesClient";
 
 /** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
@@ -155,12 +155,6 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
     .filter((p) => p.market !== main.market && p.confidence >= SIGNAL_MIN)
     .sort((x, y) => y.confidence - x.confidence)
     .map(toHit);
-  // Sadece gösterim için: %70 altındaki diğer tahminler (karnede sayılmaz)
-  const others = preds
-    .filter((p) => p.market !== main.market && p.confidence < SIGNAL_MIN)
-    .sort((x, y) => y.confidence - x.confidence)
-    .slice(0, 3)
-    .map((p) => ({ id: p.market, short: MARKET_LABEL[p.market].short, confidence: p.confidence }));
   const hf = toForm(h);
   const af = toForm(a);
   const rules = evaluateRules({ ...m, home: h.name, away: a.name }, [...h.list, ...a.list].map((x) => x))?.hits ?? [];
@@ -168,7 +162,6 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
     matchId: m.id,
     match: m,
     hits: signals,
-    others,
     rules,
     home: hf,
     away: af,
