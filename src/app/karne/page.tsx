@@ -84,7 +84,7 @@ export default function Karne() {
             {avgOdds != null && (
               <>
                 <div><span>Ort. oran</span><b>{avgOdds.toFixed(2)}</b></div>
-                <div><span>Getiri</span><b className={units >= 0 ? "g" : "r"}>{units >= 0 ? "+" : ""}%{one((units / withOdds.length) * 100)}</b></div>
+                <div><span>Getiri</span><b className={units >= 0 ? "g" : "r"}>{units >= 0 ? "+" : "−"}%{one(Math.abs((units / withOdds.length) * 100))}</b></div>
               </>
             )}
           </div>
