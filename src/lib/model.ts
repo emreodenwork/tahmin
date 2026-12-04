@@ -15,7 +15,7 @@ const MIN_MATCHES = 5;
 const MIN_VENUE = 5;
 const MIN_LEAGUE = 20;
 
-export type Market = "over25" | "over15" | "btts" | "ht05" | "homeOver15" | "awayOver15";
+export type Market = "over25" | "over15" | "btts" | "ht05" | "homeOver15" | "awayOver15" | "homeWin" | "awayWin" | "homeHt05" | "awayHt05";
 
 export const MARKET_LABEL: Record<Market, { short: string; label: string }> = {
   over25: { short: "2.5 Üst", label: "Maç 2.5 üst" },
@@ -24,6 +24,10 @@ export const MARKET_LABEL: Record<Market, { short: string; label: string }> = {
   ht05: { short: "İY 0.5 Üst", label: "İlk yarıda gol" },
   homeOver15: { short: "Ev 1.5 Üst", label: "Ev sahibi 1.5 üst gol" },
   awayOver15: { short: "Dep 1.5 Üst", label: "Deplasman 1.5 üst gol" },
+  homeWin: { short: "MS 1", label: "Ev sahibi kazanır" },
+  awayWin: { short: "MS 2", label: "Deplasman kazanır" },
+  homeHt05: { short: "Ev İY 0.5 Üst", label: "Ev sahibi ilk yarıda gol atar" },
+  awayHt05: { short: "Dep İY 0.5 Üst", label: "Deplasman ilk yarıda gol atar" },
 };
 
 export interface Side {
@@ -88,6 +92,14 @@ export function eventFor(market: Market, m: Match, s?: Side): boolean | null {
       return m.homeScore > 0 && m.awayScore > 0;
     case "ht05":
       return m.htHome == null || m.htAway == null ? null : m.htHome + m.htAway > 0;
+    case "homeWin":
+      return m.homeScore > m.awayScore;
+    case "awayWin":
+      return m.awayScore > m.homeScore;
+    case "homeHt05":
+      return m.htHome == null ? null : m.htHome > 0;
+    case "awayHt05":
+      return m.htAway == null ? null : m.htAway > 0;
     case "homeOver15":
     case "awayOver15": {
       if (!s) return null;
@@ -135,7 +147,7 @@ export function leagueContext(match: Match, pool: Match[]): LeagueCtx | null {
   );
   if (ms.length < MIN_LEAGUE) return null;
   const rate: Partial<Record<Market, number>> = {};
-  for (const k of ["over25", "over15", "btts", "ht05"] as Market[]) {
+  for (const k of ["over25", "over15", "btts", "ht05", "homeWin", "awayWin", "homeHt05", "awayHt05"] as Market[]) {
     const vals = ms.map((m) => eventFor(k, m)).filter((v): v is boolean => v != null);
     if (vals.length >= MIN_LEAGUE) rate[k] = vals.filter(Boolean).length / vals.length;
   }
@@ -189,6 +201,41 @@ export function predictMarkets(h: Side, a: Side, league: LeagueCtx | null): Mark
   };
   teamMarket("homeOver15", h, a);
   teamMarket("awayOver15", a, h);
+
+  // Maç sonucu: takımın kazanma oranı + rakibin kaybetme oranı (ev sahibi iç saha, deplasman dış saha)
+  const gf = (s: Side, m: Match) => (isHomeIn(m, s.name, s.id) ? m.homeScore! : m.awayScore!);
+  const ga = (s: Side, m: Match) => (isHomeIn(m, s.name, s.id) ? m.awayScore! : m.homeScore!);
+  const result = (k: "homeWin" | "awayWin", win: Side, lose: Side) => {
+    const rw = weighted(win.list, (m) => gf(win, m) > ga(win, m));
+    const rl = weighted(lose.list, (m) => gf(lose, m) < ga(lose, m));
+    if (!rw || !rl) return;
+    out.push({
+      market: k,
+      confidence: Math.round(blend((rw.value + rl.value) / 2, k) * 100),
+      reasons: [reason(win, rw, "kazandı"), reason(lose, rl, "kaybetti"), ...leagueReason(k)],
+    });
+  };
+  result("homeWin", h, a);
+  result("awayWin", a, h);
+
+  // Takım ilk yarı golü: takımın ilk yarıda gol atma oranı + rakibin ilk yarıda gol yeme oranı
+  const htGoal = (k: "homeHt05" | "awayHt05", att: Side, def: Side) => {
+    const ht = (s: Side, m: Match, own: boolean) => {
+      const home = isHomeIn(m, s.name, s.id);
+      const v = own === home ? m.htHome : m.htAway;
+      return v == null ? null : v > 0;
+    };
+    const ra = weighted(att.list, (m) => ht(att, m, true));
+    const rd = weighted(def.list, (m) => ht(def, m, false));
+    if (!ra || !rd) return;
+    out.push({
+      market: k,
+      confidence: Math.round(blend((ra.value + rd.value) / 2, k) * 100),
+      reasons: [reason(att, ra, "ilk yarıda gol attı"), reason(def, rd, "ilk yarıda gol yedi")],
+    });
+  };
+  htGoal("homeHt05", h, a);
+  htGoal("awayHt05", a, h);
   return out;
 }
 

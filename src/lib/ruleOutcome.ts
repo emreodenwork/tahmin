@@ -13,6 +13,10 @@ export function ruleOutcome(id: string, m: Match): boolean | null {
     case "away": return a > h;
     case "homeOver15": return h > 1.5;
     case "awayOver15": return a > 1.5;
+    case "homeWin": return h > a;
+    case "awayWin": return a > h;
+    case "homeHt05": return m.htHome == null ? null : m.htHome > 0;
+    case "awayHt05": return m.htAway == null ? null : m.htAway > 0;
     case "ht05": return m.htHome == null || m.htAway == null ? null : m.htHome + m.htAway > 0;
     default: return null;
   }

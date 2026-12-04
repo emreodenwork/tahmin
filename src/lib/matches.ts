@@ -123,7 +123,6 @@ export interface HighlightsResult {
 }
 
 const SIGNAL_MIN = 70;
-const OVER25_MIN = 60;
 
 /** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
 export function analyze(m: Match, allPool: Match[], byName?: (n: string, country?: string) => string | undefined): HighlightPick | null {
@@ -145,9 +144,9 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
   if (!h || !a) return null;
   const league = leagueContext(m, pool);
   const preds = predictMarkets(h, a, league);
-  const o25 = preds.find((p) => p.market === "over25");
-  const o15 = preds.find((p) => p.market === "over15");
-  const main = o25 && o25.confidence >= OVER25_MIN ? o25 : o15 ?? o25;
+  // Ana öneri: en güvenilen tahmin (eşitlikte gol pazarları önde)
+  const PRI: Market[] = ["over15", "over25", "btts", "ht05", "homeWin", "awayWin", "homeOver15", "awayOver15", "homeHt05", "awayHt05"];
+  const main = [...preds].sort((x, y) => y.confidence - x.confidence || PRI.indexOf(x.market) - PRI.indexOf(y.market))[0];
   if (!main) return null;
   const signals = preds
     .filter((p) => p.market !== main.market && p.confidence >= SIGNAL_MIN)
