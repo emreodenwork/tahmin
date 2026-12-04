@@ -320,7 +320,9 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       };
       for (const b of book.bets) {
         const r = res.rows.find((r) => r.date === b.date && same(r.home, b.home) && same(r.away, b.away));
-        if (r) r.played = { stake: (r.played?.stake ?? 0) + b.stake, odds: b.odds };
+        if (!r) continue;
+        r.played = { stake: (r.played?.stake ?? 0) + b.stake, odds: b.odds };
+        if (r.odds == null) r.odds = b.odds;
       }
     } catch {}
   }
