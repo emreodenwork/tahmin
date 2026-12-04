@@ -38,6 +38,8 @@ export interface StoredPick {
   confidence: number;
   ok?: boolean;
   score?: string;
+  /** Aynı maçta verilen diğer öneriler (%70+ sinyaller) */
+  signals?: { market: Market; label: string; confidence: number; ok?: boolean }[];
 }
 
 const key = (date: string) => `picks:${date}`;
@@ -70,6 +72,9 @@ export async function mergePicks(date: string, incoming: StoredPick[]): Promise<
     if (i < 0) {
       list.push(p);
       changed = true;
+    } else if (!list[i].signals && p.signals?.length) {
+      list[i] = { ...list[i], signals: p.signals };
+      changed = true;
     } else if (p.ok != null && list[i].market === p.market && (list[i].ok !== p.ok || list[i].score !== p.score)) {
       list[i] = { ...list[i], ok: p.ok, score: p.score };
       changed = true;
@@ -88,4 +93,16 @@ export async function pingStore(): Promise<string> {
   } catch (e) {
     return `hata: ${e instanceof Error ? e.message : String(e)}`;
   }
+}
+
+/** Genel amaçlı JSON kaydı (kasa defteri vb.) */
+export async function getJSON<T>(k: string): Promise<T | null> {
+  if (!storeEnabled()) return null;
+  const raw = await cmd<string>(["GET", k]);
+  return raw ? (JSON.parse(raw) as T) : null;
+}
+
+export async function setJSON(k: string, v: unknown) {
+  if (!storeEnabled()) throw new Error("Kayıt deposu bağlı değil");
+  await cmd(["SET", k, JSON.stringify(v)]);
 }

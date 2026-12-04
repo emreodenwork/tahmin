@@ -23,6 +23,8 @@ export interface KarneResult {
   allRecs: Tally;
   byMarket: { market: Market; label: string; top10: Tally; all: Tally }[];
   signals: { market: Market; label: string; all: Tally }[];
+  /** Top 10 maçlarında verilen bütün öneriler (ana öneri + sinyaller), pazara göre */
+  markets: { market: Market; label: string; t: Tally }[];
   byBand: { band: string; all: Tally }[];
   daily: { date: string; top10: Tally }[];
   best: { date: string; text: string; ok: boolean }[];
@@ -105,6 +107,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     allRecs: { n: 0, hit: 0 },
     byMarket: [],
     signals: [],
+    markets: [],
     byBand: BANDS.map(([lo, hi]) => ({ band: hi > 100 ? `%${lo}+` : lo === 0 ? `%60 altı` : `%${lo}–${hi - 1}`, all: { n: 0, hit: 0 } })),
     daily: [],
     best: [],
@@ -115,6 +118,11 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   };
   const marketMap = new Map<Market, { top10: Tally; all: Tally }>();
   const signalMap = new Map<Market, Tally>();
+  const recMap = new Map<Market, Tally>();
+  const rec = (k: Market, ok: boolean) => {
+    if (!recMap.has(k)) recMap.set(k, { n: 0, hit: 0 });
+    add(recMap.get(k)!, ok);
+  };
   const mk = (k: Market) => {
     if (!marketMap.has(k)) marketMap.set(k, { top10: { n: 0, hit: 0 }, all: { n: 0, hit: 0 } });
     return marketMap.get(k)!;
@@ -145,6 +153,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
           add(res.top10, ok);
           add(mk(p.rec.id).top10, ok);
           add(day, ok);
+          rec(p.rec.id, ok);
         }
         if (i === 0 && !useStored) res.best.push({ date: d, text: `${p.match.home} – ${p.match.away}: ${p.rec.label} %${p.rec.confidence} (MS ${p.match.homeScore}-${p.match.awayScore})`, ok });
       }
@@ -158,6 +167,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       for (const h of p.hits) {
         const o = ruleOutcome(h.id, p.match);
         if (o == null) continue;
+        if (i < 10 && !useStored) rec(h.id as Market, o);
         const k = h.id as Market;
         if (!signalMap.has(k)) signalMap.set(k, { n: 0, hit: 0 });
         add(signalMap.get(k)!, o);
@@ -193,6 +203,16 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
         add(res.top10, ok);
         add(mk(sp.market).top10, ok);
         add(day, ok);
+        rec(sp.market, ok);
+        for (const sg of sp.signals ?? []) {
+          const o = m ? ruleOutcome(sg.market, m) : null;
+          if (o != null && m?.status === "FINISHED" && sg.ok !== o) {
+            sg.ok = o;
+            dirty = true;
+          }
+          const so = o ?? sg.ok;
+          if (so != null) rec(sg.market, so);
+        }
         if (!res.best.some((b) => b.date === d)) res.best.push({ date: d, text: `${text} %${sp.confidence}`, ok });
       }
       if (dirty) await writePicks(d, stored);
@@ -214,6 +234,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     day.picks.push({ market: mp.market, confidence: mp.confidence, ok: mp.ok, text });
     day.picks.sort((a, b) => b.confidence - a.confidence);
     add(res.top10, mp.ok);
+    rec(mp.market, mp.ok);
     add(res.allRecs, mp.ok);
     add(mk(mp.market).top10, mp.ok);
     add(mk(mp.market).all, mp.ok);
@@ -228,6 +249,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     add(dly.top10, mp.ok);
     if (!res.best.some((b) => b.date === mp.date)) res.best.push({ date: mp.date, text, ok: mp.ok });
   }
+  res.markets = [...recMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, t })).sort((a, b) => b.t.n - a.t.n);
   res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
   res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));
   return res;

@@ -228,6 +228,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
           market: p.rec.id,
           label: p.rec.label,
           confidence: p.rec.confidence,
+          signals: p.hits.map((h) => ({ market: h.id as Market, label: h.short, confidence: h.confidence })),
           ...(ok != null && p.match.status === "FINISHED" ? { ok, score: `${p.match.homeScore}-${p.match.awayScore}` } : {}),
         };
       }),

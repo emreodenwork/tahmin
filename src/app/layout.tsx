@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="wrap">{children}</main>
         <footer className="wrap foot">
-          Keyif için. Gerçek para yok, sadece tahmin. · <Link href="/istatistik">Kendi skor tahminlerim</Link>
+          Keyif için. Bahis tavsiyesi değildir. · <Link href="/istatistik">Kendi skor tahminlerim</Link>
         </footer>
       </body>
     </html>
