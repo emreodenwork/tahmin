@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { HighlightsResult, HighlightPick } from "@/lib/matches";
 import type { Book, Bet } from "@/lib/kasa";
 import { tz, today } from "@/lib/useDay";
-import { MIN_PICK } from "@/lib/matchesClient";
+import { MIN_PICK, stakePlan } from "@/lib/matchesClient";
+import { currentBank } from "@/lib/kasaClient";
 
 const tl = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₺";
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
@@ -12,8 +13,8 @@ const profit = (x: Bet) => (x.ok === true ? x.stake * (x.odds - 1) : x.ok === fa
 
 // Bir maç için seçilebilecek tipler: ana öneri ve %75 üstü diğer sinyaller
 const tips = (p: HighlightPick) => [
-  { id: p.rec.id as string, label: p.rec.label },
-  ...p.hits.filter((h) => h.confidence >= MIN_PICK && h.id !== p.rec.id).map((h) => ({ id: h.id as string, label: h.short })),
+  { id: p.rec.id as string, label: p.rec.label, conf: p.rec.confidence },
+  ...p.hits.filter((h) => h.confidence >= MIN_PICK && h.id !== p.rec.id).map((h) => ({ id: h.id as string, label: h.short, conf: h.confidence })),
 ];
 
 async function post(body: unknown): Promise<Book> {
@@ -32,6 +33,15 @@ export default function Kasa() {
   const [odds, setOdds] = useState("");
   const [tip, setTip] = useState("");
   const [stake, setStake] = useState("");
+  const [stakeTouched, setStakeTouched] = useState(false);
+  // Önerilen basış: güven ve orana göre güncel kasanın %10 / %15 / %25'i
+  const suggest = (p: HighlightPick | undefined, tipId: string, oddsText: string) => {
+    if (!p || !book || stakeTouched) return;
+    const t = tips(p).find((x) => x.id === tipId) ?? tips(p)[0];
+    const o = Number(oddsText.replace(",", ".")) || (t.id === p.rec.id ? p.odds?.rec : undefined);
+    const plan = stakePlan(t.conf, o, currentBank(book));
+    if (plan) setStake(String(plan.amount));
+  };
 
   useEffect(() => {
     const load = () =>
@@ -68,6 +78,7 @@ export default function Kasa() {
       setAdding(false);
       setSel("");
       setTip("");
+      setStakeTouched(false);
       setOdds("");
       setStake("");
     });
@@ -127,8 +138,10 @@ export default function Kasa() {
             <select value={sel} onChange={(e) => {
               setSel(e.target.value);
               const p = picks.find((x) => x.matchId === e.target.value);
+              const o = p?.odds?.rec && !p.odds.est ? String(p.odds.rec) : "";
               setTip(p ? p.rec.id : "");
-              setOdds(p?.odds?.rec && !p.odds.est ? String(p.odds.rec) : "");
+              setOdds(o);
+              suggest(p, p ? p.rec.id : "", o);
             }}>
               <option value="">Bugünün önerilerinden seç…</option>
               {picks.map((p) => <option key={p.matchId} value={p.matchId}>{p.match.home} - {p.match.away} · {p.rec.label}</option>)}
@@ -138,14 +151,14 @@ export default function Kasa() {
             const p = picks.find((x) => x.matchId === sel);
             return p ? (
               <label>Tip
-                <select value={tip} onChange={(e) => { setTip(e.target.value); setOdds(""); }}>
+                <select value={tip} onChange={(e) => { setTip(e.target.value); setOdds(""); suggest(p, e.target.value, ""); }}>
                   {tips(p).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
               </label>
             ) : null;
           })()}
-          <label>Oran<input inputMode="decimal" placeholder="1.31" value={odds} onChange={(e) => setOdds(e.target.value)} /></label>
-          <label>Basılan (₺)<input inputMode="decimal" placeholder="500" value={stake} onChange={(e) => setStake(e.target.value)} /></label>
+          <label>Oran<input inputMode="decimal" placeholder="1.31" value={odds} onChange={(e) => { setOdds(e.target.value); suggest(picks.find((x) => x.matchId === sel), tip, e.target.value); }} /></label>
+          <label>Basılan (₺)<input inputMode="decimal" placeholder="500" value={stake} onChange={(e) => { setStake(e.target.value); setStakeTouched(true); }} /></label>
           <button className="chip on" onClick={add} disabled={!sel || !odds || !stake}>Kaydet</button>
         </div>
       )}

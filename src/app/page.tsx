@@ -9,6 +9,8 @@ import { useDay, tz, today } from "@/lib/useDay";
 import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 import { savePicks } from "@/lib/savedPicks";
 import { MIN_PICK } from "@/lib/matchesClient";
+import { currentBank } from "@/lib/kasaClient";
+import type { Book } from "@/lib/kasa";
 
 export default function Picks() {
   const [date, setDate] = useDay();
@@ -16,6 +18,14 @@ export default function Picks() {
   const [loading, setLoading] = useState(false);
   const [showPlayed, setShowPlayed] = useState(false);
   const [tick, setTick] = useState(0);
+  const [bank, setBank] = useState<number | undefined>();
+
+  useEffect(() => {
+    fetch("/api/kasa", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b: Book) => b?.bets && setBank(currentBank(b)))
+      .catch(() => undefined);
+  }, []);
 
   // Oynanan maç varken skorlar ve Tuttu/Tutmadı dakikada bir yenilenir
   const anyLive = !!hl?.picks.some((p) => p.match.status === "LIVE");
@@ -97,7 +107,7 @@ export default function Picks() {
         </div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
-          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} featured={featured.has(p.matchId)} />)}
+          {list.map((p, i) => <PickCard key={p.matchId} p={p} rank={i + 1} featured={featured.has(p.matchId)} bank={past ? undefined : bank} />)}
         </div>
       )}
 

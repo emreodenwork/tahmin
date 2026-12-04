@@ -4,6 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import type { HighlightPick } from "@/lib/matches";
 import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
+import { stakePlan } from "@/lib/matchesClient";
+
+const tl = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 0 }) + " ₺";
 
 function Verdict({ id, p }: { id: string; p: HighlightPick }) {
   const o = ruleOutcome(id, p.match);
@@ -24,7 +27,7 @@ function OddsBadge({ odds, conf, bookmaker }: { odds: number; conf: number; book
   );
 }
 
-export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank: number; featured?: boolean }) {
+export default function PickCard({ p, rank, featured, bank }: { p: HighlightPick; rank: number; featured?: boolean; bank?: number }) {
   const [open, setOpen] = useState(false);
   const m = p.match;
   const time = new Date(m.utcDate).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -70,6 +73,16 @@ export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank
           </span>
         ) : null}
       </div>
+      {bank != null && m.status === "SCHEDULED" && (() => {
+        const plan = stakePlan(conf, p.odds?.rec, bank);
+        return plan ? (
+          <div className={`pc-stake t${plan.pct}`}>
+            <span className="rec-label">Önerilen basış</span>
+            <b>{tl(plan.amount)}</b>
+            <span className="tier">{plan.tier} · kasanın %{plan.pct}{plan.pct === 10 ? "'u" : "'i"}</span>
+          </div>
+        ) : null;
+      })()}
       <ul className="pc-reasons">{p.rec.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
 
 

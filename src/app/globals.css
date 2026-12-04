@@ -235,6 +235,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .pc-score b { font-size: 24px; }
 }
 .pc-rec { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.pc-stake { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 9px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--exact) 8%, transparent); border: 1px solid color-mix(in srgb, var(--exact) 22%, transparent); }
+.pc-stake b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.pc-stake .tier { margin-left: auto; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 99px; color: var(--exact); background: color-mix(in srgb, var(--exact) 14%, transparent); }
+.pc-stake.t15 .tier { color: var(--outcome); background: color-mix(in srgb, var(--outcome) 16%, transparent); }
+.pc-stake.t25 { background: color-mix(in srgb, var(--outcome) 10%, transparent); border-color: color-mix(in srgb, var(--outcome) 40%, transparent); }
+.pc-stake.t25 .tier { color: var(--accent-ink); background: var(--outcome); }
 .rec-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .rchip.big { font-size: 14px; padding: 4px 12px; background: var(--outcome); color: #1b1400; }
 .hit-res.wait { color: var(--muted); font-weight: 600; }
