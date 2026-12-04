@@ -167,7 +167,7 @@ export default function Kasa() {
               <b className={x.ok === true ? "up" : x.ok === false ? "down" : ""}>{tl(after.get(x.id) ?? 0)}</b>
             </div>
             <div className="b-res">
-              <details className="b-more">
+              {x.ok == null && <details className="b-more">
                 <summary aria-label="Düzenle">⋯</summary>
                 <div className="b-menu">
                   <button onClick={() => run({ action: "mark", id: x.id, ok: true })}>Tuttu</button>
@@ -175,7 +175,7 @@ export default function Kasa() {
                   <button onClick={() => run({ action: "mark", id: x.id, ok: null })}>Bekliyor</button>
                   <button onClick={() => window.confirm("Bu oyun silinsin mi?") && run({ action: "delete", id: x.id })}>Sil</button>
                 </div>
-              </details>
+              </details>}
               <span className={`kbadge ${x.ok === true ? "ok" : x.ok === false ? "no" : "wait"}`}>
                 <i>{x.ok === true ? "✓" : x.ok === false ? "✕" : "•"}</i>
                 {x.ok === true ? "Tuttu" : x.ok === false ? "Tutmadı" : "Bekliyor"}
