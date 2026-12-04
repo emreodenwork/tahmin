@@ -9,9 +9,9 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: 
 const one = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function Result({ r }: { r: KarneRow }) {
-  if (r.ok === true) return <span className="res ok">Tuttu</span>;
-  if (r.ok === false) return <span className="res no">Tutmadı</span>;
-  return <span className="res wait">{r.live ? "Canlı" : "Bekliyor"}</span>;
+  if (r.ok === true) return <span className="kbadge ok"><i>✓</i>Tuttu</span>;
+  if (r.ok === false) return <span className="kbadge no"><i>✕</i>Tutmadı</span>;
+  return <span className="kbadge wait"><i>•</i>{r.live ? "Canlı" : "Bekliyor"}</span>;
 }
 
 export default function Karne() {
@@ -107,8 +107,8 @@ export default function Karne() {
                   <span className="kt-n">{i + 1}</span>
                   <span className="kt-time">{time(r.utcDate)}</span>
                   <span className="kt-match">
-                    <b><span>{r.home} – {r.away}</span>{r.played && <em className="kt-played">Oynandı</em>}</b>
-                    <small>{r.competition}</small>
+                    <b>{r.home} – {r.away}</b>
+                    <small>{r.competition}{r.played && <em className="kt-played">Oynandı</em>}</small>
                   </span>
                   <span className="kt-pick">{r.label}</span>
                   <span className="kt-odds">{r.odds ? `${r.oddsEst ? "≈" : ""}${r.odds.toFixed(2)}` : "–"}</span>
