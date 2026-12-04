@@ -275,6 +275,13 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     if (!dates.includes(mp.date) || res.demo) continue;
     const text = `${mp.home} – ${mp.away}: ${mp.label} (MS ${mp.score})`;
     let day = res.picksByDay.find((d) => d.date === mp.date);
+    const manualRow: KarneRow = { date: mp.date, utcDate: `${mp.date}T20:00:00Z`, home: mp.home, away: mp.away, competition: "Coppa Italia", label: mp.label, confidence: mp.confidence, score: mp.score, ok: mp.ok };
+    // Aynı maç sonradan hesaplanmışsa, o gün gerçekten verilen öneri geçerli
+    const dup = res.rows.findIndex((r) => r.date === mp.date && r.home.startsWith(mp.home.slice(0, 5)) && r.away.startsWith(mp.away.slice(0, 5)));
+    if (dup >= 0) {
+      res.rows[dup] = { ...manualRow, utcDate: res.rows[dup].utcDate, competition: res.rows[dup].competition };
+      continue;
+    }
     if (day?.picks.some((p) => p.text.startsWith(`${mp.home} – ${mp.away}`))) continue;
     if (!day) {
       day = { date: mp.date, picks: [] };
@@ -282,7 +289,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       res.picksByDay.sort((a, b) => a.date.localeCompare(b.date));
     }
     day.picks.push({ market: mp.market, confidence: mp.confidence, ok: mp.ok, text });
-    res.rows.push({ date: mp.date, utcDate: `${mp.date}T20:00:00Z`, home: mp.home, away: mp.away, competition: "Coppa Italia", label: mp.label, confidence: mp.confidence, score: mp.score, ok: mp.ok });
+    res.rows.push(manualRow);
     day.picks.sort((a, b) => b.confidence - a.confidence);
     add(res.top10, mp.ok);
     rec(mp.market, mp.ok);
