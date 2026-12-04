@@ -87,10 +87,23 @@ function slim(e: RawEvent): OddsEvent {
 /** Günün (UTC aralığı) oranları; Redis'ten ya da gerekiyorsa API'den */
 export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   if (!oddsApiEnabled()) return [];
-  const key = `odds:v4:${date}`;
+  const key = `odds:v5:${date}`;
   const cached = await getJSON<Cached>(key).catch(() => null);
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached.events;
+  // Aynı anda birden çok sayfa isteği servisi yormasın (429): biri çekerken diğerleri beklemez
+  const lock = await getJSON<number>("odds:lock").catch(() => null);
+  if (lock && Date.now() - lock < 90_000) return cached?.events ?? [];
+  await setJSON("odds:lock", Date.now()).catch(() => undefined);
   const apiKey = process.env.ODDS_API_KEY!;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const get = async (url: string) => {
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch(url, { cache: "no-store" }).catch(() => null);
+      if (r?.status !== 429) return r;
+      await wait(1200 * (i + 1));
+    }
+    return null;
+  };
   const from = `${date}T00:00:00Z`;
   const to = `${date}T23:59:59Z`;
   const range = `commenceTimeFrom=${from}&commenceTimeTo=${to}`;
@@ -100,7 +113,8 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   let failed = 0;
   const errors: string[] = [];
   for (const s of SPORTS) {
-    const r = await fetch(`${BASE}/${s}/events?apiKey=${apiKey}&${range}`, { cache: "no-store" }).catch(() => null);
+    const r = await get(`${BASE}/${s}/events?apiKey=${apiKey}&${range}`);
+    await wait(250);
     if (!r || (!r.ok && r.status !== 404 && r.status !== 422)) failed++;
     if (!r?.ok) errors.push(`${s}:${r?.status ?? "ağ"}`);
     if (r?.ok && ((await r.json()) as unknown[]).length) active.push(s);
@@ -109,12 +123,14 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   const events: OddsEvent[] = [];
   let remaining: string | undefined;
   for (const s of active) {
-    const r = await fetch(`${BASE}/${s}/odds?apiKey=${apiKey}&regions=eu&markets=h2h,totals&oddsFormat=decimal&${range}`, { cache: "no-store" });
-    remaining = r.headers.get("x-requests-remaining") ?? remaining;
-    if (!r.ok) {
+    const r = await get(`${BASE}/${s}/odds?apiKey=${apiKey}&regions=eu&markets=h2h,totals&oddsFormat=decimal&${range}`);
+    await wait(250);
+    remaining = r?.headers.get("x-requests-remaining") ?? remaining;
+    if (!r?.ok) {
       failed++;
-      errors.push(`${s} odds:${r.status}`);
-      break;
+      errors.push(`${s} odds:${r?.status ?? "ağ"}`);
+      if (r?.status === 401) break;
+      continue;
     }
     events.push(...((await r.json()) as RawEvent[]).map(slim));
   }
