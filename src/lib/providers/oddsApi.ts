@@ -44,6 +44,7 @@ interface Cached {
   at: number;
   events: OddsEvent[];
   remaining?: string;
+  errors?: string[];
 }
 
 export const oddsApiEnabled = () => !!process.env.ODDS_API_KEY && storeEnabled();
@@ -86,7 +87,7 @@ function slim(e: RawEvent): OddsEvent {
 /** Günün (UTC aralığı) oranları; Redis'ten ya da gerekiyorsa API'den */
 export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   if (!oddsApiEnabled()) return [];
-  const key = `odds:v3:${date}`;
+  const key = `odds:v4:${date}`;
   const cached = await getJSON<Cached>(key).catch(() => null);
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached.events;
   const apiKey = process.env.ODDS_API_KEY!;
@@ -97,9 +98,11 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   const active: string[] = [];
   // Sırayla: aynı anda çok istek atınca servis 429 dönüyor
   let failed = 0;
+  const errors: string[] = [];
   for (const s of SPORTS) {
     const r = await fetch(`${BASE}/${s}/events?apiKey=${apiKey}&${range}`, { cache: "no-store" }).catch(() => null);
     if (!r || (!r.ok && r.status !== 404 && r.status !== 422)) failed++;
+    if (!r?.ok) errors.push(`${s}:${r?.status ?? "ağ"}`);
     if (r?.ok && ((await r.json()) as unknown[]).length) active.push(s);
   }
   // 2) Sadece o liglerin oranları (lig başı 2 kredi)
@@ -110,6 +113,7 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
     remaining = r.headers.get("x-requests-remaining") ?? remaining;
     if (!r.ok) {
       failed++;
+      errors.push(`${s} odds:${r.status}`);
       break;
     }
     events.push(...((await r.json()) as RawEvent[]).map(slim));
@@ -117,7 +121,7 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   // Hata olduysa ya da hiç oran gelmediyse kısa süre sonra yeniden denensin
   const at = failed || !events.length ? Date.now() - REFRESH_MS + 20 * 60_000 : Date.now();
   if (cached?.events.length && !events.length) return cached.events;
-  await setJSON(key, { at, events, remaining } satisfies Cached).catch(() => undefined);
+  await setJSON(key, { at, events, remaining, errors } satisfies Cached).catch(() => undefined);
   if (remaining) await setJSON("odds:remaining", remaining).catch(() => undefined);
   return events;
 }

@@ -11,11 +11,12 @@ export async function GET() {
   const [depo, picks] = await Promise.all([pingStore(), readPicks(today)]);
   const oranKredisi = process.env.ODDS_API_KEY ? await getJSON<string>("odds:remaining").catch(() => null) : "anahtar yok";
   const day = new Date().toISOString().slice(0, 10);
-  const cached = await getJSON<{ at: number; events: OddsEvent[] }>(`odds:v3:${day}`).catch(() => null);
+  const cached = await getJSON<{ at: number; events: OddsEvent[]; errors?: string[] }>(`odds:v4:${day}`).catch(() => null);
   const oranlar = cached
     ? {
         alindi: new Date(cached.at).toISOString(),
         mac: cached.events.length,
+        hatalar: cached.errors,
         ornek: cached.events.slice(0, 40).map((e) => `${e.home} - ${e.away} ${e.commence.slice(11, 16)} [${Object.keys(e.totals).join(",")}] ${e.h2h?.home ?? ""}`),
       }
     : null;
