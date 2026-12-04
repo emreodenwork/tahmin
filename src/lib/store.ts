@@ -67,37 +67,35 @@ export async function writePicks(date: string, picks: StoredPick[]) {
 
 /** Yeni önerileri ekler, var olanların sonucunu günceller; değişiklik varsa yazar */
 export async function mergePicks(date: string, incoming: StoredPick[]): Promise<StoredPick[]> {
-  const list = await readPicks(date);
-  let changed = false;
+  const old = await readPicks(date);
+  const now = Date.now();
+  const started = (p: StoredPick) => Date.parse(p.utcDate) <= now;
+  // Başlamış maçların önerisi sabittir; başlamamış maçlar güncel listeyi izler
+  const list = old.filter((x) => started(x) || incoming.some((p) => p.matchId === x.matchId));
+  let changed = list.length !== old.length;
   for (const p of incoming) {
     const i = list.findIndex((x) => x.matchId === p.matchId);
     if (i < 0) {
       list.push(p);
       changed = true;
-    } else if (!list[i].signals && p.signals?.length) {
-      list[i] = { ...list[i], signals: p.signals };
+      continue;
+    }
+    const x = list[i];
+    if (!started(x)) {
+      if (JSON.stringify(x) !== JSON.stringify(p)) {
+        list[i] = p;
+        changed = true;
+      }
+    } else if (p.ok != null && x.market === p.market && (x.ok !== p.ok || x.score !== p.score)) {
+      list[i] = { ...x, ok: p.ok, score: p.score };
       changed = true;
-    } else if (list[i].odds == null && p.odds != null && list[i].market === p.market) {
-      list[i] = { ...list[i], odds: p.odds };
-      changed = true;
-    } else if (p.ok != null && list[i].market === p.market && (list[i].ok !== p.ok || list[i].score !== p.score)) {
-      list[i] = { ...list[i], ok: p.ok, score: p.score };
+    } else if (x.odds == null && p.odds != null && x.market === p.market) {
+      list[i] = { ...x, odds: p.odds };
       changed = true;
     }
   }
   if (changed) await writePicks(date, list);
   return list;
-}
-
-/** Depo bağlantısını dener (durum sayfası için) */
-export async function pingStore(): Promise<string> {
-  if (!storeEnabled()) return "kapalı (ortam değişkenleri yok)";
-  try {
-    const r = await cmd<string>(["PING"]);
-    return r === "PONG" ? "çalışıyor" : `beklenmeyen yanıt: ${r}`;
-  } catch (e) {
-    return `hata: ${e instanceof Error ? e.message : String(e)}`;
-  }
 }
 
 /** Genel amaçlı JSON kaydı (kasa defteri vb.) */
@@ -110,4 +108,15 @@ export async function getJSON<T>(k: string): Promise<T | null> {
 export async function setJSON(k: string, v: unknown) {
   if (!storeEnabled()) throw new Error("Kayıt deposu bağlı değil");
   await cmd(["SET", k, JSON.stringify(v)]);
+}
+
+/** Depo bağlantısını dener (durum sayfası için) */
+export async function pingStore(): Promise<string> {
+  if (!storeEnabled()) return "kapalı (ortam değişkenleri yok)";
+  try {
+    const r = await cmd<string>(["PING"]);
+    return r === "PONG" ? "çalışıyor" : `beklenmeyen yanıt: ${r}`;
+  } catch (e) {
+    return `hata: ${e instanceof Error ? e.message : String(e)}`;
+  }
 }

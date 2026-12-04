@@ -6,6 +6,7 @@ import { theSportsDb } from "./providers/theSportsDb";
 import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
 import { espn, espnOdds } from "./providers/espn";
+import { oddsApiEnabled, oddsForDay, findOdds } from "./providers/oddsApi";
 import { mergePicks, storeEnabled } from "./store";
 import { settledOutcome } from "./ruleOutcome";
 import { TRACK_START } from "./trackStart";
@@ -321,6 +322,29 @@ const ODDS_TOP = 5;
  */
 async function attachOdds(date: string, tz: string, picks: HighlightPick[], notes: string[]) {
   if (!picks.length) return;
+  // 0) The Odds API (anahtar varsa): bürolar ortalaması, MS 1/2 ve alt/üst
+  if (oddsApiEnabled()) {
+    try {
+      const dates = [...new Set(picks.map((p) => p.match.utcDate.slice(0, 10)))];
+      const events = (await Promise.all(dates.map((d) => oddsForDay(d)))).flat();
+      for (const p of picks) {
+        const e = findOdds(p.match, events);
+        if (!e) continue;
+        const v: Odds = { bookmaker: `${e.books} büro ort.`, over15: e.totals["1.5"]?.over, over25: e.totals["2.5"]?.over };
+        const map: Partial<Record<Market, number | undefined>> = {
+          over15: v.over15,
+          over25: v.over25,
+          homeWin: e.h2h?.home,
+          awayWin: e.h2h?.away,
+        };
+        const rec = map[p.rec.id];
+        const line = e.totals["2.5"] ? 2.5 : Number(Object.keys(e.totals)[0]) || undefined;
+        p.odds = { bookmaker: v.bookmaker, rec, values: v, line, overLine: line ? e.totals[String(line)]?.over : undefined };
+      }
+    } catch (err) {
+      notes.push(`Oranlar alınamadı: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160));
+    }
+  }
   // 1) ESPN (ücretsiz): DraftKings'in ana alt/üst çizgisi. Çizgi önerinin pazarıyla aynıysa oran eklenir.
   if (espn.enabled()) {
     try {
@@ -330,7 +354,7 @@ async function attachOdds(date: string, tz: string, picks: HighlightPick[], note
       for (const p of picks) {
         const m = p.match.source === "ESPN" ? p.match : dedupeKeys(p.match).map((k) => index.get(k)).find(Boolean);
         const o = m && espnOdds(m.id);
-        if (!o?.over) continue;
+        if (!o?.over || p.odds?.rec) continue;
         const market = o.line === 2.5 ? "over25" : o.line === 1.5 ? "over15" : null;
         const values: Odds = { bookmaker: o.bookmaker, ...(market ? { [market]: o.over } : {}) };
         p.odds = { bookmaker: o.bookmaker, rec: market === p.rec.id ? o.over : undefined, values, line: o.line, overLine: o.over };

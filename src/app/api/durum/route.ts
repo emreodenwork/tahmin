@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { pingStore, readPicks } from "@/lib/store";
+import { getJSON, pingStore, readPicks } from "@/lib/store";
 import { localDay } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -8,5 +8,6 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const today = localDay(new Date(), "Europe/Istanbul");
   const [depo, picks] = await Promise.all([pingStore(), readPicks(today)]);
-  return NextResponse.json({ depo, bugun: today, kayitliOneri: picks.length });
+  const oranKredisi = process.env.ODDS_API_KEY ? await getJSON<string>("odds:remaining").catch(() => null) : "anahtar yok";
+  return NextResponse.json({ depo, bugun: today, kayitliOneri: picks.length, oranKredisi });
 }
