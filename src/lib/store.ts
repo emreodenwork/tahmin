@@ -3,8 +3,14 @@
 
 import type { Market } from "./model";
 
-const URL_ = () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// Vercel entegrasyonu değişkenlere özel önek ekleyebilir (ör. STORAGE_KV_REST_API_URL); sonek ile de bul
+const env = (...suffixes: string[]) => {
+  for (const s of suffixes) if (process.env[s]) return process.env[s];
+  const k = Object.keys(process.env).find((x) => suffixes.some((s) => x.endsWith(s)) && process.env[x]);
+  return k ? process.env[k] : undefined;
+};
+const URL_ = () => env("KV_REST_API_URL", "UPSTASH_REDIS_REST_URL");
+const TOKEN = () => env("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN");
 
 export const storeEnabled = () => !!(URL_() && TOKEN());
 
@@ -71,4 +77,15 @@ export async function mergePicks(date: string, incoming: StoredPick[]): Promise<
   }
   if (changed) await writePicks(date, list);
   return list;
+}
+
+/** Depo bağlantısını dener (durum sayfası için) */
+export async function pingStore(): Promise<string> {
+  if (!storeEnabled()) return "kapalı (ortam değişkenleri yok)";
+  try {
+    const r = await cmd<string>(["PING"]);
+    return r === "PONG" ? "çalışıyor" : `beklenmeyen yanıt: ${r}`;
+  } catch (e) {
+    return `hata: ${e instanceof Error ? e.message : String(e)}`;
+  }
 }
