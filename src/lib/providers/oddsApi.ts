@@ -86,7 +86,7 @@ function slim(e: RawEvent): OddsEvent {
 /** Günün (UTC aralığı) oranları; Redis'ten ya da gerekiyorsa API'den */
 export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   if (!oddsApiEnabled()) return [];
-  const key = `odds:v2:${date}`;
+  const key = `odds:v3:${date}`;
   const cached = await getJSON<Cached>(key).catch(() => null);
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached.events;
   const apiKey = process.env.ODDS_API_KEY!;
