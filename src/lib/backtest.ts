@@ -24,6 +24,8 @@ export interface KarneResult {
   allRecs: Tally;
   byMarket: { market: Market; label: string; top10: Tally; all: Tally }[];
   signals: { market: Market; label: string; all: Tally }[];
+  /** Karne tablosu: önerilen (ana) tahminler, yeniden eskiye */
+  rows: KarneRow[];
   /** Top 10 maçlarında verilen bütün öneriler (ana öneri + sinyaller), pazara göre */
   markets: { market: Market; label: string; t: Tally }[];
   byBand: { band: string; all: Tally }[];
@@ -35,6 +37,21 @@ export interface KarneResult {
   pending: { date: string; text: string; confidence: number; live: boolean }[];
   notes: string[];
   demo: boolean;
+}
+
+export interface KarneRow {
+  date: string;
+  utcDate: string;
+  home: string;
+  away: string;
+  competition: string;
+  label: string;
+  confidence: number;
+  odds?: number;
+  score?: string;
+  live?: boolean;
+  /** true tuttu, false tutmadı, null bekliyor */
+  ok: boolean | null;
 }
 
 const BANDS: [number, number][] = [
@@ -109,6 +126,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     byMarket: [],
     signals: [],
     markets: [],
+    rows: [],
     byBand: BANDS.map(([lo, hi]) => ({ band: hi > 100 ? `%${lo}+` : lo === 0 ? `%60 altı` : `%${lo}–${hi - 1}`, all: { n: 0, hit: 0 } })),
     daily: [],
     best: [],
@@ -142,7 +160,22 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     const useStored = stored.length > 0;
     const day: Tally = { n: 0, hit: 0 };
     const dayPicks: KarneResult["picksByDay"][number]["picks"] = [];
-    picks.forEach((p, i) => {
+    const top = picks.filter((p) => p.rec.confidence >= MIN_PICK).slice(0, 10);
+    picks.forEach((p) => {
+      const i = top.includes(p) ? top.indexOf(p) : 99;
+      if (i < 10 && !useStored)
+        res.rows.push({
+          date: d,
+          utcDate: p.match.utcDate,
+          home: p.match.home,
+          away: p.match.away,
+          competition: p.match.competition,
+          label: p.rec.label,
+          confidence: p.rec.confidence,
+          score: p.match.homeScore != null && p.match.status !== "SCHEDULED" ? `${p.match.homeScore}-${p.match.awayScore}` : undefined,
+          live: p.match.status === "LIVE",
+          ok: ruleOutcome(p.rec.id, p.match),
+        });
       const ok = ruleOutcome(p.rec.id, p.match);
       if (ok != null) {
         add(res.allRecs, ok);
@@ -194,6 +227,19 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
         }
         ok ??= sp.ok ?? null;
         const live = m?.status === "LIVE";
+        res.rows.push({
+          date: d,
+          utcDate: sp.utcDate,
+          home: sp.home,
+          away: sp.away,
+          competition: sp.competition,
+          label: sp.label,
+          confidence: sp.confidence,
+          odds: sp.odds,
+          score: m && m.homeScore != null && m.status !== "SCHEDULED" ? `${m.homeScore}-${m.awayScore}` : sp.score,
+          live,
+          ok,
+        });
         const sc = live ? `canlı ${m!.homeScore}-${m!.awayScore}` : sp.score ? `MS ${sp.score}` : "";
         const text = `${sp.home} – ${sp.away}: ${sp.label}${sc ? ` (${sc})` : ""}`;
         if (ok == null) {
@@ -223,7 +269,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   }
   // Kaynağı düşmüş ama verilmiş öneriler (elle girilen sonuçlarla)
   for (const mp of MANUAL_PICKS) {
-    if (!dates.includes(mp.date) || res.demo) continue;
+    if (!dates.includes(mp.date) || res.demo || mp.confidence < MIN_PICK) continue;
     const text = `${mp.home} – ${mp.away}: ${mp.label} (MS ${mp.score})`;
     let day = res.picksByDay.find((d) => d.date === mp.date);
     if (day?.picks.some((p) => p.text.startsWith(`${mp.home} – ${mp.away}`))) continue;
@@ -233,6 +279,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       res.picksByDay.sort((a, b) => a.date.localeCompare(b.date));
     }
     day.picks.push({ market: mp.market, confidence: mp.confidence, ok: mp.ok, text });
+    res.rows.push({ date: mp.date, utcDate: `${mp.date}T20:00:00Z`, home: mp.home, away: mp.away, competition: "Coppa Italia", label: mp.label, confidence: mp.confidence, score: mp.score, ok: mp.ok });
     day.picks.sort((a, b) => b.confidence - a.confidence);
     add(res.top10, mp.ok);
     rec(mp.market, mp.ok);
@@ -250,6 +297,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     add(dly.top10, mp.ok);
     if (!res.best.some((b) => b.date === mp.date)) res.best.push({ date: mp.date, text, ok: mp.ok });
   }
+  res.rows.sort((a, b) => b.date.localeCompare(a.date) || a.utcDate.localeCompare(b.utcDate));
   res.markets = [...recMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, t })).sort((a, b) => b.t.n - a.t.n);
   res.byMarket = [...marketMap].map(([market, t]) => ({ market, label: MARKET_LABEL[market].short, ...t }));
   res.signals = [...signalMap].map(([market, all]) => ({ market, label: MARKET_LABEL[market].short, all }));

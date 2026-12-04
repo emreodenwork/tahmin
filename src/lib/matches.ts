@@ -215,6 +215,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
     if (p) picks.push(p);
   }
   sortPicks(picks);
+  await attachOdds(date, tz, picks, notes);
   // Verilen Top 10'u sunucuda kalıcı sakla (karne bunlardan sayılır, kaynak düşse de kaybolmaz)
   if (!day.demo && storeEnabled() && date >= TRACK_START && date <= localDay(new Date(), tz)) {
     await mergePicks(
@@ -230,13 +231,13 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
           market: p.rec.id,
           label: p.rec.label,
           confidence: p.rec.confidence,
+          odds: p.odds?.rec,
           signals: p.hits.map((h) => ({ market: h.id as Market, label: h.short, confidence: h.confidence })),
           ...(ok != null && p.match.status === "FINISHED" ? { ok, score: `${p.match.homeScore}-${p.match.awayScore}` } : {}),
         };
       }),
     ).catch(() => undefined);
   }
-  await attachOdds(date, tz, picks, notes);
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
     p.home = { ...p.home, matches: p.home.matches.map(slim) };

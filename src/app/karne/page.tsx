@@ -1,25 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { KarneResult, Tally } from "@/lib/backtest";
+import type { KarneResult, KarneRow } from "@/lib/backtest";
 import { tz } from "@/lib/useDay";
 
-const pct = (t: Tally) => (t.n ? Math.round((t.hit / t.n) * 100) : 0);
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
-const tone = (t: Tally) => (t.n === 0 ? "none" : pct(t) >= 70 ? "good" : pct(t) >= 50 ? "mid" : "low");
+const dayTitle = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+const one = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** Başarı halkası */
-function Ring({ t }: { t: Tally }) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const p = pct(t);
-  return (
-    <svg className={`ring ${tone(t)}`} viewBox="0 0 128 128" role="img" aria-label={`Başarı yüzde ${p}`}>
-      <circle cx="64" cy="64" r={r} className="ring-bg" />
-      <circle cx="64" cy="64" r={r} className="ring-fg" strokeDasharray={`${(c * p) / 100} ${c}`} transform="rotate(-90 64 64)" />
-      <text x="64" y="64" className="ring-num">%{p}</text>
-    </svg>
-  );
+function Result({ r }: { r: KarneRow }) {
+  if (r.ok === true) return <span className="res ok">Tuttu</span>;
+  if (r.ok === false) return <span className="res no">Tutmadı</span>;
+  return <span className="res wait">{r.live ? "Canlı" : "Bekliyor"}</span>;
 }
 
 export default function Karne() {
@@ -40,45 +32,80 @@ export default function Karne() {
   if (err) return <div className="empty">{err}</div>;
   if (!k) return <div className="empty">Karne hazırlanıyor…</div>;
 
-  const miss = k.top10.n - k.top10.hit;
+  const rows = k.rows;
+  const done = rows.filter((r) => r.ok != null);
+  const hit = done.filter((r) => r.ok).length;
+  const miss = done.length - hit;
+  const wait = rows.length - done.length;
+  const acc = done.length ? (hit / done.length) * 100 : 0;
+  const expected = done.length ? done.reduce((t, r) => t + r.confidence, 0) / done.length : 0;
+  const withOdds = done.filter((r) => r.odds);
+  const avgOdds = withOdds.length ? withOdds.reduce((t, r) => t + r.odds!, 0) / withOdds.length : null;
+  const units = withOdds.reduce((t, r) => t + (r.ok ? r.odds! - 1 : -1), 0);
+
+  const days = [...new Set(rows.map((r) => r.date))];
 
   return (
-    <div className="kr">
-      <header className="kr-head">
-        <h1>Karne</h1>
-        <p>{fmt(k.from)}’ten bu yana verdiğim tahminler</p>
+    <div className="kt">
+      <header className="kt-head">
+        <h1>Önerilen <span>maçlar</span> karnesi</h1>
+        <p>
+          {rows.length} öneri · {done.length} sonuçlandı{wait > 0 && <>, {wait} bekliyor</>} · sadece %75 ve üstü güven
+        </p>
       </header>
 
-      <section className="kr-hero">
-        <Ring t={k.top10} />
-        <div className="kr-hero-text">
-          <span className="kr-eyebrow">Önerilen maçlar</span>
-          <span className="kr-big">
-            {k.top10.hit} <small>/ {k.top10.n} tuttu</small>
-          </span>
-          <span className="kr-sub">Her maçta en güvendiğim tahmin</span>
-          <span className="kr-meta">
-            <b className="no">{miss} tutmadı</b>
-            {k.pending.length > 0 && <> · {k.pending.length} maç bekliyor</>}
-          </span>
+      <section className="kt-summary">
+        <div className="kt-big">
+          <b>%{one(acc)}</b>
+          <span>İSABET · {hit} / {done.length}</span>
         </div>
+        <dl className="kt-stats">
+          <div><dt>Tuttu / Tutmadı</dt><dd>{hit} / {miss}</dd></div>
+          <div><dt>Beklenen isabet</dt><dd>%{one(expected)}</dd></div>
+          <div><dt>Bekleyen</dt><dd>{wait}</dd></div>
+          {avgOdds != null && (
+            <>
+              <div><dt>Ort. oran</dt><dd>{avgOdds.toFixed(2)}</dd></div>
+              <div><dt>Öneri başı 1 birim</dt><dd className={units >= 0 ? "pos" : "neg"}>{units >= 0 ? "+" : ""}{units.toFixed(2)} birim</dd></div>
+              <div><dt>Getiri</dt><dd className={units >= 0 ? "pos" : "neg"}>%{one((units / withOdds.length) * 100)}</dd></div>
+            </>
+          )}
+        </dl>
       </section>
 
-      {k.markets.length > 0 && (
-        <>
-          <h2 className="kr-h2">Tahmin tiplerine göre</h2>
-          <div className="kr-grid">
-            {k.markets.map((m) => (
-              <div key={m.market} className={`kr-card ${tone(m.t)}`}>
-                <span className="kr-card-label">{m.label}</span>
-                <span className="kr-card-pct">%{pct(m.t)}</span>
-                <div className="kr-bar"><span style={{ width: `${pct(m.t)}%` }} /></div>
-                <span className="kr-card-count">{m.t.hit} / {m.t.n} tuttu</span>
+      {days.map((d) => {
+        const list = rows.filter((r) => r.date === d);
+        const dh = list.filter((r) => r.ok === true).length;
+        const dd = list.filter((r) => r.ok != null).length;
+        return (
+          <section key={d} className="kt-day">
+            <h2>
+              {dayTitle(d)} <small>{dd ? `${dh} / ${dd} tuttu` : "sonuç bekleniyor"}</small>
+            </h2>
+            <div className="kt-table" role="table">
+              <div className="kt-tr kt-th" role="row">
+                <span>#</span><span>Saat</span><span>Maç</span><span>Seçim</span><span>Oran</span><span>Güven</span><span>Skor</span><span>Sonuç</span>
               </div>
-            ))}
-          </div>
-        </>
-      )}
+              {list.map((r, i) => (
+                <div key={r.home + r.utcDate} className="kt-tr" role="row">
+                  <span className="kt-n">{i + 1}</span>
+                  <span className="kt-time">{time(r.utcDate)}</span>
+                  <span className="kt-match">
+                    <b>{r.home} – {r.away}</b>
+                    <small>{r.competition}</small>
+                  </span>
+                  <span className="kt-pick">{r.label}</span>
+                  <span className="kt-odds">{r.odds ? r.odds.toFixed(2) : "–"}</span>
+                  <span className="kt-conf">%{r.confidence}</span>
+                  <span className="kt-score">{r.score ?? "–"}</span>
+                  <span className="kt-res"><Result r={r} /></span>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {rows.length === 0 && <div className="empty">Henüz öneri yok.</div>}
     </div>
   );
 }
