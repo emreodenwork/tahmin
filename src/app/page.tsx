@@ -102,7 +102,7 @@ export default function Picks() {
 
       <p className="disclaimer center-t">
         Güven = %85 takımlar (son 3 maç %70 + son 10 maç %30) + %15 lig ortalaması. Eğlence için, bahis
-        tavsiyesi değildir. · <Link href="/karne">Başarı karnesi ›</Link> · <Link href="/maclar">Tüm maçlar ›</Link>
+        tavsiyesi değildir. · <Link href="/karne">Başarı karnesi ›</Link>
       </p>
     </>
   );
