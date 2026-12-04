@@ -210,7 +210,7 @@ export async function loadPool(date: string, today: Match[], demoMode: boolean, 
 }
 
 /** Günün tüm maçlarını modelden geçirir, en güvenliden en güvensize sıralar */
-export async function getHighlights(date: string, tz: string): Promise<HighlightsResult> {
+export async function getHighlights(date: string, tz: string, opts: { store?: boolean } = {}): Promise<HighlightsResult> {
   const day = await getMatches(date, tz);
   const { pool, notes } = await loadPool(date, day.matches, day.demo);
   notes.unshift(...day.errors);
@@ -225,7 +225,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
   sortPicks(picks);
   await attachOdds(date, tz, picks, notes);
   // Verilen Top 10'u sunucuda kalıcı sakla (karne bunlardan sayılır, kaynak düşse de kaybolmaz)
-  if (!day.demo && storeEnabled() && date >= TRACK_START && date <= localDay(new Date(), tz)) {
+  if (opts.store !== false && !day.demo && storeEnabled() && date >= TRACK_START && date <= localDay(new Date(), tz)) {
     await mergePicks(
       date,
       picks.filter((p) => p.rec.confidence >= MIN_PICK).slice(0, 10).map((p) => {
