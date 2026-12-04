@@ -55,3 +55,7 @@ Kapsamıyorsa maç detayında bunu belirten bir not çıkar.
 - `src/lib/matches.ts` kaynakları birleştirir
 - `src/app/api/matches` günlük liste, `src/app/api/match/[id]` maç detayı
 - `src/lib/predictions.ts` tahminlerin tarayıcıda saklanması
+
+## Oranlar
+- `ODDS_API_KEY` (the-odds-api.com, ücretsiz 500 kredi/ay): bürolar ortalaması MS 1/2 ve alt/üst oranları. Günde en fazla iki kez, sadece maçı olan ligler için çekilir ve Redis'te saklanır. Kalan kredi `/api/durum` sayfasında görünür.
+- Anahtar yoksa ESPN (DraftKings ana çizgisi) kullanılır.
