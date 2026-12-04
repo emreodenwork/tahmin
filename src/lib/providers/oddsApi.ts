@@ -21,6 +21,13 @@ const SPORTS = [
   "soccer_uefa_champs_league",
   "soccer_uefa_europa_league",
   "soccer_uefa_europa_conference_league",
+  "soccer_fa_cup",
+  "soccer_england_efl_cup",
+  "soccer_spain_copa_del_rey",
+  "soccer_germany_dfb_pokal",
+  "soccer_italy_coppa_italia",
+  "soccer_france_coupe_de_france",
+  "soccer_germany_bundesliga2",
 ];
 const REFRESH_MS = 12 * 3600_000;
 
@@ -79,7 +86,7 @@ function slim(e: RawEvent): OddsEvent {
 /** Günün (UTC aralığı) oranları; Redis'ten ya da gerekiyorsa API'den */
 export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   if (!oddsApiEnabled()) return [];
-  const key = `odds:${date}`;
+  const key = `odds:v2:${date}`;
   const cached = await getJSON<Cached>(key).catch(() => null);
   if (cached && Date.now() - cached.at < REFRESH_MS) return cached.events;
   const apiKey = process.env.ODDS_API_KEY!;
@@ -110,6 +117,37 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
 
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^(united|city|real|club|sporting|athletic|atletico|inter|calcio|hotspur|albion)$/.test(w));
+
+const fact = (k: number): number => (k <= 1 ? 1 : k * fact(k - 1));
+/** Poisson: toplam gol > line olasılığı */
+const pOver = (lambda: number, line: number) => {
+  let cdf = 0;
+  for (let k = 0; k <= Math.floor(line); k++) cdf += (Math.exp(-lambda) * lambda ** k) / fact(k);
+  return 1 - cdf;
+};
+
+/**
+ * Bürolarda 1.5 Üst / İY 0.5 Üst çizgisi çoğu zaman yok. Var olan alt/üst çizgisinden (tercihen 2.5)
+ * beklenen gol sayısı bulunur, istenen çizginin oranı aynı büro marjıyla tahmin edilir.
+ */
+export function estimateOver(e: OddsEvent, line: number, firstHalf = false): number | undefined {
+  const keys = Object.keys(e.totals).sort((a, b) => Math.abs(Number(a) - 2.5) - Math.abs(Number(b) - 2.5));
+  const k = keys.find((x) => e.totals[x].over && e.totals[x].under);
+  if (!k) return undefined;
+  const { over, under } = e.totals[k] as { over: number; under: number };
+  const margin = 1 / over + 1 / under;
+  const target = 1 / over / margin;
+  let lo = 0.1, hi = 8;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (pOver(mid, Number(k)) < target) lo = mid;
+    else hi = mid;
+  }
+  const lambda = firstHalf ? lo * 0.45 : lo;
+  const p = pOver(lambda, line);
+  const odd = 1 / (p * margin);
+  return odd > 1.01 ? Math.round(odd * 100) / 100 : 1.01;
+}
 
 /** Maçın oran kaydını başlama saati ve takım adlarıyla bulur */
 export function findOdds(m: Match, events: OddsEvent[]): OddsEvent | undefined {

@@ -113,7 +113,7 @@ export default function Karne() {
                     <small>{r.competition}</small>
                   </span>
                   <span className="kt-pick">{r.label}</span>
-                  <span className="kt-odds">{r.odds ? r.odds.toFixed(2) : "–"}</span>
+                  <span className="kt-odds">{r.odds ? `${r.oddsEst ? "≈" : ""}${r.odds.toFixed(2)}` : "–"}</span>
                   <span className="kt-conf">%{r.confidence}</span>
                   <span className="kt-score">{r.score ?? "–"}</span>
                   <span className="kt-res"><Result r={r} /></span>

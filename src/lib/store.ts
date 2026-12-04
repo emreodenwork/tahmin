@@ -40,6 +40,8 @@ export interface StoredPick {
   score?: string;
   /** Öneri verildiğinde piyasa oranı (varsa) */
   odds?: number;
+  /** Oran, büronun başka çizgisinden tahmin edildi */
+  oddsEst?: boolean;
   /** Aynı maçta verilen diğer öneriler (%70+ sinyaller) */
   signals?: { market: Market; label: string; confidence: number; ok?: boolean }[];
 }
@@ -90,7 +92,7 @@ export async function mergePicks(date: string, incoming: StoredPick[]): Promise<
       list[i] = { ...x, ok: p.ok, score: p.score };
       changed = true;
     } else if (x.odds == null && p.odds != null && x.market === p.market) {
-      list[i] = { ...x, odds: p.odds };
+      list[i] = { ...x, odds: p.odds, oddsEst: p.oddsEst };
       changed = true;
     }
   }

@@ -11,7 +11,7 @@ export async function GET() {
   const [depo, picks] = await Promise.all([pingStore(), readPicks(today)]);
   const oranKredisi = process.env.ODDS_API_KEY ? await getJSON<string>("odds:remaining").catch(() => null) : "anahtar yok";
   const day = new Date().toISOString().slice(0, 10);
-  const cached = await getJSON<{ at: number; events: OddsEvent[] }>(`odds:${day}`).catch(() => null);
+  const cached = await getJSON<{ at: number; events: OddsEvent[] }>(`odds:v2:${day}`).catch(() => null);
   const oranlar = cached
     ? {
         alindi: new Date(cached.at).toISOString(),

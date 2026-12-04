@@ -6,7 +6,7 @@ import { theSportsDb } from "./providers/theSportsDb";
 import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
 import { espn, espnOdds } from "./providers/espn";
-import { oddsApiEnabled, oddsForDay, findOdds } from "./providers/oddsApi";
+import { oddsApiEnabled, oddsForDay, findOdds, estimateOver } from "./providers/oddsApi";
 import { mergePicks, storeEnabled } from "./store";
 import { settledOutcome } from "./ruleOutcome";
 import { TRACK_START } from "./trackStart";
@@ -115,7 +115,7 @@ export interface HighlightPick extends Pick {
   /** Eski kural seti (son 5 maç) — maç listesindeki rozetler için */
   rules: Pick["hits"];
   /** Piyasa oranı (API-Football, sadece Top öneriler ve yakın günler) */
-  odds?: { bookmaker: string; rec?: number; values: Odds; line?: number; overLine?: number };
+  odds?: { bookmaker: string; rec?: number; est?: boolean; values: Odds; line?: number; overLine?: number };
 }
 
 export interface HighlightsResult {
@@ -233,6 +233,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
           label: p.rec.label,
           confidence: p.rec.confidence,
           odds: p.odds?.rec,
+          ...(p.odds?.est ? { oddsEst: true } : {}),
           signals: p.hits.map((h) => ({ market: h.id as Market, label: h.short, confidence: h.confidence })),
           ...(ok != null && p.match.status === "FINISHED" ? { ok, score: `${p.match.homeScore}-${p.match.awayScore}` } : {}),
         };
@@ -337,9 +338,14 @@ async function attachOdds(date: string, tz: string, picks: HighlightPick[], note
           homeWin: e.h2h?.home,
           awayWin: e.h2h?.away,
         };
-        const rec = map[p.rec.id];
+        let rec = map[p.rec.id];
+        let est = false;
+        if (rec == null && (p.rec.id === "over15" || p.rec.id === "over25" || p.rec.id === "ht05")) {
+          rec = estimateOver(e, p.rec.id === "over25" ? 2.5 : p.rec.id === "over15" ? 1.5 : 0.5, p.rec.id === "ht05");
+          est = rec != null;
+        }
         const line = e.totals["2.5"] ? 2.5 : Number(Object.keys(e.totals)[0]) || undefined;
-        p.odds = { bookmaker: v.bookmaker, rec, values: v, line, overLine: line ? e.totals[String(line)]?.over : undefined };
+        p.odds = { bookmaker: v.bookmaker, rec, est, values: v, line, overLine: line ? e.totals[String(line)]?.over : undefined };
       }
     } catch (err) {
       notes.push(`Oranlar alınamadı: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160));
@@ -354,7 +360,8 @@ async function attachOdds(date: string, tz: string, picks: HighlightPick[], note
       for (const p of picks) {
         const m = p.match.source === "ESPN" ? p.match : dedupeKeys(p.match).map((k) => index.get(k)).find(Boolean);
         const o = m && espnOdds(m.id);
-        if (!o?.over || p.odds?.rec) continue;
+        if (!o?.over || (p.odds?.rec && !p.odds.est)) continue;
+        if (p.odds?.est && !((o.line === 2.5 && p.rec.id === "over25") || (o.line === 1.5 && p.rec.id === "over15"))) continue;
         const market = o.line === 2.5 ? "over25" : o.line === 1.5 ? "over15" : null;
         const values: Odds = { bookmaker: o.bookmaker, ...(market ? { [market]: o.over } : {}) };
         p.odds = { bookmaker: o.bookmaker, rec: market === p.rec.id ? o.over : undefined, values, line: o.line, overLine: o.over };

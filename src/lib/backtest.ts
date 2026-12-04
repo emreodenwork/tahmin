@@ -49,6 +49,7 @@ export interface KarneRow {
   label: string;
   confidence: number;
   odds?: number;
+  oddsEst?: boolean;
   score?: string;
   live?: boolean;
   /** Kasada oynandıysa: basılan ve oran */
@@ -239,6 +240,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
           label: sp.label,
           confidence: sp.confidence,
           odds: sp.odds,
+          oddsEst: sp.oddsEst,
           score: m && m.homeScore != null && m.status !== "SCHEDULED" ? `${m.homeScore}-${m.awayScore}` : sp.score,
           live,
           ok,
