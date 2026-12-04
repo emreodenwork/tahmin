@@ -423,6 +423,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .kt-head h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
 .kt-head h1 span { color: var(--outcome); }
 .kt-head p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.kt-cal { color: var(--exact); font-weight: 700; }
 .kt-summary { display: flex; align-items: center; gap: 36px; padding: 28px 30px; border-radius: 22px; border: 1px solid var(--line);
   background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--outcome) 14%, var(--card)) 0%, var(--card) 55%); box-shadow: 0 10px 30px -18px rgba(0,0,0,.35); }
 .kt-ring { --p: 0; flex: none; width: 148px; height: 148px; border-radius: 50%; display: grid; place-items: center;

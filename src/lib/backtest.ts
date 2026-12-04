@@ -8,6 +8,7 @@ import { MANUAL_PICKS } from "@/data/manualPicks";
 import { readPicks, writePicks, storeEnabled } from "./store";
 import { MIN_PICK } from "./matchesClient";
 import { loadBook } from "./kasa";
+import { loadCalibration } from "./calibration";
 
 // Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
 // önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
@@ -18,6 +19,8 @@ export interface Tally {
 }
 
 export interface KarneResult {
+  /** Model kaç sonuçlanmış tahminle kalibre edildi */
+  calibrated?: number;
   days: number;
   from: string;
   to: string;
@@ -121,6 +124,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
   }
 
   const byName = nameIndex(pool);
+  const cal = demoMode ? null : await loadCalibration().catch(() => null);
   const res: KarneResult = {
     days,
     from: dates[dates.length - 1] ?? today,
@@ -138,6 +142,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     pending: [],
     notes,
     demo: demoMode,
+    calibrated: cal?.n ?? 0,
   };
   const marketMap = new Map<Market, { top10: Tally; all: Tally }>();
   const signalMap = new Map<Market, Tally>();
@@ -155,7 +160,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     const ms = dayMatches.get(d) ?? [];
     const picks: HighlightPick[] = [];
     for (const m of ms) {
-      const p = analyze(m, pool, byName);
+      const p = analyze(m, pool, byName, cal);
       if (p) picks.push(p);
     }
     sortPicks(picks);

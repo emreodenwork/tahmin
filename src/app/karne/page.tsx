@@ -53,6 +53,7 @@ export default function Karne() {
         <h1>Önerilen <span>maçlar</span> karnesi</h1>
         <p>
           Her gün verdiğim önerilen maçlar ve sonuçları · yeşil satırlar kasada oynadıkların
+          {k.calibrated ? <> · <span className="kt-cal">Model {k.calibrated} sonuçla kalibre edildi</span></> : null}
         </p>
       </header>
 

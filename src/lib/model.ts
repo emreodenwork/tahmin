@@ -156,6 +156,8 @@ export function leagueContext(match: Match, pool: Match[]): LeagueCtx | null {
 }
 
 export interface MarketPrediction {
+  /** Kalibrasyondan önceki ham güven */
+  raw?: number;
   market: Market;
   /** 0–100 */
   confidence: number;
@@ -260,5 +262,5 @@ export function toForm(s: Side): TeamForm {
 }
 
 export function toHit(p: MarketPrediction): RuleHit {
-  return { id: p.market, short: MARKET_LABEL[p.market].short, label: MARKET_LABEL[p.market].label, confidence: p.confidence, reasons: p.reasons };
+  return { id: p.market, short: MARKET_LABEL[p.market].short, label: MARKET_LABEL[p.market].label, confidence: p.confidence, raw: p.raw, reasons: p.reasons };
 }

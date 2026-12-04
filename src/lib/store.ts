@@ -36,6 +36,8 @@ export interface StoredPick {
   market: Market;
   label: string;
   confidence: number;
+  /** Kalibrasyondan önceki ham güven */
+  raw?: number;
   ok?: boolean;
   score?: string;
   /** Öneri verildiğinde piyasa oranı (varsa) */
@@ -43,7 +45,7 @@ export interface StoredPick {
   /** Oran, büronun başka çizgisinden tahmin edildi */
   oddsEst?: boolean;
   /** Aynı maçta verilen diğer öneriler (%70+ sinyaller) */
-  signals?: { market: Market; label: string; confidence: number; ok?: boolean }[];
+  signals?: { market: Market; label: string; confidence: number; raw?: number; ok?: boolean }[];
 }
 
 const key = (date: string) => `picks:${date}`;

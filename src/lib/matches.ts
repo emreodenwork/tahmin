@@ -6,6 +6,7 @@ import { theSportsDb } from "./providers/theSportsDb";
 import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
 import { espn, espnOdds } from "./providers/espn";
+import { calibrate, loadCalibration, type Calibration } from "./calibration";
 import { oddsApiEnabled, oddsForDay, findOdds, estimateOver } from "./providers/oddsApi";
 import { mergePicks, storeEnabled } from "./store";
 import { settledOutcome } from "./ruleOutcome";
@@ -96,6 +97,8 @@ export interface Recommendation {
   label: string;
   /** 0–100 */
   confidence: number;
+  /** Kalibrasyondan önceki ham güven */
+  raw?: number;
   reasons: string[];
 }
 
@@ -123,13 +126,15 @@ export interface HighlightsResult {
   scanned: number;
   evaluated: number;
   notes: string[];
+  /** Kalibrasyonda kullanılan sonuçlanmış tahmin sayısı */
+  calibrated?: number;
 }
 
 const SIGNAL_MIN = MIN_PICK;
 import { MIN_PICK } from "./matchesClient";
 
 /** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
-export function analyze(m: Match, allPool: Match[], byName?: (n: string, country?: string) => string | undefined): HighlightPick | null {
+export function analyze(m: Match, allPool: Match[], byName?: (n: string, country?: string) => string | undefined, cal?: Calibration | null): HighlightPick | null {
   // Takım kimlikleri kaynağa özel: kimlikle arıyorsak sadece aynı kaynağın maçlarına bak
   const pool = m.homeId || m.awayId ? allPool.filter((x) => x.source === m.source) : allPool;
   let h = side(m.home, m.homeId, "home", pool, m.utcDate);
@@ -147,7 +152,8 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
   }
   if (!h || !a) return null;
   const league = leagueContext(m, pool);
-  const preds = predictMarkets(h, a, league);
+  // Karnedeki gerçek sonuçlara göre düzeltilmiş güven (ham değer raw'da kalır)
+  const preds = predictMarkets(h, a, league).map((p) => ({ ...p, raw: p.confidence, confidence: calibrate(cal, p.market, p.confidence) }));
   // Ana öneri: en güvenilen tahmin (eşitlikte gol pazarları önde)
   const PRI: Market[] = ["over15", "over25", "btts", "ht05", "homeWin", "awayWin", "homeOver15", "awayOver15", "homeHt05", "awayHt05"];
   const main = [...preds].sort((x, y) => y.confidence - x.confidence || PRI.indexOf(x.market) - PRI.indexOf(y.market))[0];
@@ -168,7 +174,7 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
     away: af,
     goalIndex: goalIndex(hf, af),
     avgGoals: Math.round(avgGoals(hf, af) * 10) / 10,
-    rec: { id: main.market, label: MARKET_LABEL[main.market].short, confidence: main.confidence, reasons: main.reasons },
+    rec: { id: main.market, label: MARKET_LABEL[main.market].short, confidence: main.confidence, raw: main.raw, reasons: main.reasons },
     league,
     venueOnly: { home: h.venueOnly, away: a.venueOnly },
   };
@@ -209,10 +215,11 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
   const { pool, notes } = await loadPool(date, day.matches, day.demo);
   notes.unshift(...day.errors);
   const byName = nameIndex(pool);
+  const cal = day.demo ? null : await loadCalibration().catch(() => null);
   const picks: HighlightPick[] = [];
   for (const m of day.matches) {
     if (m.status === "POSTPONED") continue;
-    const p = analyze(m, pool, byName);
+    const p = analyze(m, pool, byName, cal);
     if (p) picks.push(p);
   }
   sortPicks(picks);
@@ -232,9 +239,10 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
           market: p.rec.id,
           label: p.rec.label,
           confidence: p.rec.confidence,
+          raw: p.rec.raw,
           odds: p.odds?.rec,
           ...(p.odds?.est ? { oddsEst: true } : {}),
-          signals: p.hits.map((h) => ({ market: h.id as Market, label: h.short, confidence: h.confidence })),
+          signals: p.hits.map((h) => ({ market: h.id as Market, label: h.short, confidence: h.confidence, raw: h.raw })),
           ...(ok != null && p.match.status === "FINISHED" ? { ok, score: `${p.match.homeScore}-${p.match.awayScore}` } : {}),
         };
       }),
@@ -245,7 +253,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
     p.home = { ...p.home, matches: p.home.matches.map(slim) };
     p.away = { ...p.away, matches: p.away.matches.map(slim) };
   }
-  return { picks, scanned: day.matches.length, evaluated: picks.length, notes };
+  return { picks, scanned: day.matches.length, evaluated: picks.length, notes, calibrated: cal?.n ?? 0 };
 }
 
 export function slim(m: Match): Match {

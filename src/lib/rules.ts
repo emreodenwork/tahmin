@@ -28,6 +28,8 @@ export interface RuleHit {
   short: string;
   /** 0–100 */
   confidence: number;
+  /** Kalibrasyondan önceki ham güven */
+  raw?: number;
   reasons: string[];
 }
 
