@@ -117,12 +117,15 @@ export const espn: Provider = {
   name: "ESPN",
   enabled: () => process.env.ESPN_ENABLED !== "0",
   async getMatches(date, tz) {
-    // Yerel gün UTC'de iki takvim gününe yayılabilir
-    const range = `${ymd(addDays(date, -1))}-${ymd(addDays(date, 1))}`;
-    const results = await Promise.allSettled(Object.keys(LEAGUES).map((lg) => board(lg, range, 60)));
+    // ESPN günleri ABD saatine göre; yerel gün iki ESPN gününe yayılabilir
+    const days = [date, addDays(date, 1)];
+    const results = await Promise.allSettled(
+      Object.keys(LEAGUES).flatMap((lg) => days.map((d) => board(lg, ymd(d), 60))),
+    );
     const out: Match[] = [];
     for (const r of results) if (r.status === "fulfilled") out.push(...r.value);
-    if (!out.length && results.every((r) => r.status === "rejected")) throw new Error("bağlanılamadı");
+    const fail = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (!out.length && fail) throw new Error(`bağlanılamadı (${fail.reason instanceof Error ? fail.reason.message : fail.reason})`);
     return out.filter((m) => localDay(m.utcDate, tz) === date);
   },
   async getDetail(nativeId) {
