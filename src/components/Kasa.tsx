@@ -71,6 +71,22 @@ export default function Kasa() {
   // Basılan tutar oyun girildiği anda kasadan düşer; tutarsa dönen tutar geri eklenir
   const open = book.bets.filter((x) => x.ok == null).reduce((t, x) => t + x.stake, 0);
   const cur = book.start + net - open;
+  // Her oyundan sonraki kasa: oyunlar oynanış sırasıyla işlenir. Bekleyen oyunda "tutarsa" kasası gösterilir.
+  const after = new Map<string, number>();
+  {
+    let run = book.start;
+    const order = [...book.bets].sort((a, b) => (a.utcDate ?? a.date).localeCompare(b.utcDate ?? b.date));
+    for (const x of order) {
+      if (x.ok == null) {
+        run -= x.stake;
+        after.set(x.id, run + x.stake * x.odds);
+      }
+      else {
+        run += profit(x);
+        after.set(x.id, run);
+      }
+    }
+  }
 
   return (
     <>
@@ -126,18 +142,24 @@ export default function Kasa() {
             <div className="b-cell"><small>Basılan</small>{tl(x.stake)}</div>
             <div className="b-cell"><small>Tip</small>{x.label}</div>
             <div className="b-cell"><small>Oran</small>{x.odds.toFixed(2)}</div>
-            <div className="b-cell"><small>{x.ok == null ? "Tutarsa" : "Dönen"}</small><b className={x.ok === true ? "up" : x.ok === false ? "down" : ""}>{tl(x.ok === false ? 0 : x.stake * x.odds)}</b></div>
+            <div className="b-cell">
+              <small>{x.ok == null ? "Tutarsa kasa" : "Yeni kasa"}</small>
+              <b className={x.ok === true ? "up" : x.ok === false ? "down" : ""}>{tl(after.get(x.id) ?? 0)}</b>
+            </div>
             <div className="b-res">
-              <span className={`hit-res ${x.ok === true ? "ok" : x.ok === false ? "no" : "wait"}`}>
-                {x.ok === true ? "✓ Tuttu" : x.ok === false ? "✗ Tutmadı" : "Bekliyor"}
-              </span>
               <details className="b-more">
                 <summary aria-label="Düzenle">⋯</summary>
-                <button onClick={() => run({ action: "mark", id: x.id, ok: true })}>Tuttu</button>
-                <button onClick={() => run({ action: "mark", id: x.id, ok: false })}>Tutmadı</button>
-                <button onClick={() => run({ action: "mark", id: x.id, ok: null })}>Bekliyor</button>
-                <button onClick={() => window.confirm("Bu oyun silinsin mi?") && run({ action: "delete", id: x.id })}>Sil</button>
+                <div className="b-menu">
+                  <button onClick={() => run({ action: "mark", id: x.id, ok: true })}>Tuttu</button>
+                  <button onClick={() => run({ action: "mark", id: x.id, ok: false })}>Tutmadı</button>
+                  <button onClick={() => run({ action: "mark", id: x.id, ok: null })}>Bekliyor</button>
+                  <button onClick={() => window.confirm("Bu oyun silinsin mi?") && run({ action: "delete", id: x.id })}>Sil</button>
+                </div>
               </details>
+              <span className={`kbadge ${x.ok === true ? "ok" : x.ok === false ? "no" : "wait"}`}>
+                <i>{x.ok === true ? "✓" : x.ok === false ? "✕" : "•"}</i>
+                {x.ok === true ? "Tuttu" : x.ok === false ? "Tutmadı" : "Bekliyor"}
+              </span>
             </div>
           </div>
         ))}
