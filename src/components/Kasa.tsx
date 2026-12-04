@@ -67,7 +67,9 @@ export default function Kasa() {
   if (!book) return <div className="empty">Kasa yükleniyor…</div>;
 
   const net = book.bets.reduce((t, x) => t + profit(x), 0);
-  const cur = book.start + net;
+  // Basılan tutar oyun girildiği anda kasadan düşer; tutarsa dönen tutar geri eklenir
+  const open = book.bets.filter((x) => x.ok == null).reduce((t, x) => t + x.stake, 0);
+  const cur = book.start + net - open;
 
   return (
     <>
@@ -84,6 +86,7 @@ export default function Kasa() {
         <div className="kbox2">
           <span className="kb-title">Güncel kasa</span>
           <span className="kb-count"><b className={cur >= book.start ? "up" : "down"}>{tl(cur)}</b></span>
+          {open > 0 && <span className="kb-note">{tl(open)} oyunda</span>}
         </div>
         <div className="kbox2">
           <span className="kb-title">Kâr / Zarar</span>
