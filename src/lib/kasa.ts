@@ -17,6 +17,22 @@ export interface Bet {
   stake: number;
   ok?: boolean;
   score?: string;
+  /** Kombine kupon: hepsi tutarsa tutar, biri yatarsa yatar */
+  legs?: Leg[];
+}
+
+/** Kombine kupondaki tek maç */
+export interface Leg {
+  matchId: string;
+  date: string;
+  utcDate?: string;
+  home: string;
+  away: string;
+  market: string;
+  label: string;
+  odds?: number;
+  ok?: boolean;
+  score?: string;
 }
 
 export interface Book {
@@ -59,16 +75,24 @@ export const saveBook = (b: Book) => setJSON(KEY, b);
 /** Başlamış ve sonucu bekleyen oyunların sonucunu kaynağından okur */
 export async function settle(b: Book): Promise<boolean> {
   let dirty = false;
+  const read = async (x: { ok?: boolean; matchId?: string; utcDate?: string; market: string; score?: string }) => {
+    if (x.ok != null || !x.matchId || !x.utcDate || Date.parse(x.utcDate) > Date.now()) return;
+    const d = await getMatchDetail(x.matchId).catch(() => null);
+    if (!d) return;
+    const ok = settledOutcome(x.market, d.match);
+    if (ok == null) return;
+    x.ok = ok;
+    x.score = `${d.match.homeScore}-${d.match.awayScore}`;
+    dirty = true;
+  };
   await Promise.all(
     b.bets.map(async (x) => {
-      if (x.ok != null || !x.matchId || !x.utcDate || Date.parse(x.utcDate) > Date.now()) return;
-      const d = await getMatchDetail(x.matchId).catch(() => null);
-      if (!d) return;
-      const ok = settledOutcome(x.market, d.match);
-      if (ok == null) return;
-      x.ok = ok;
-      x.score = `${d.match.homeScore}-${d.match.awayScore}`;
-      dirty = true;
+      if (x.ok != null) return;
+      if (!x.legs) return read(x);
+      await Promise.all(x.legs.map(read));
+      if (x.legs.some((l) => l.ok === false)) x.ok = false;
+      else if (x.legs.every((l) => l.ok === true)) x.ok = true;
+      if (x.ok != null) dirty = true;
     }),
   );
   return dirty;

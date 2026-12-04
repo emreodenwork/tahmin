@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { HighlightsResult, HighlightPick } from "@/lib/matches";
-import type { Book, Bet } from "@/lib/kasa";
+import type { Book, Bet, Leg as BetLeg } from "@/lib/kasa";
+
+type Leg = BetLeg & { conf?: number };
 import { tz, today } from "@/lib/useDay";
 import { MIN_PICK, stakePlan } from "@/lib/matchesClient";
 import { currentBank } from "@/lib/kasaClient";
@@ -30,18 +32,11 @@ export default function Kasa() {
   const [adding, setAdding] = useState(false);
   const [picks, setPicks] = useState<HighlightPick[]>([]);
   const [sel, setSel] = useState("");
-  const [odds, setOdds] = useState("");
   const [tip, setTip] = useState("");
-  const [stake, setStake] = useState("");
-  const [stakeTouched, setStakeTouched] = useState(false);
-  // Önerilen basış: güven ve orana göre güncel kasanın %10 / %15 / %25'i
-  const suggest = (p: HighlightPick | undefined, tipId: string, oddsText: string) => {
-    if (!p || !book || stakeTouched) return;
-    const t = tips(p).find((x) => x.id === tipId) ?? tips(p)[0];
-    const o = Number(oddsText.replace(",", ".")) || (t.id === p.rec.id ? p.odds?.rec : undefined);
-    const plan = stakePlan(t.conf, o, currentBank(book));
-    if (plan) setStake(String(plan.amount));
-  };
+  const [legOdds, setLegOdds] = useState("");
+  const [legs, setLegs] = useState<Leg[]>([]);
+  const [total, setTotal] = useState<string | null>(null);
+  const [stake, setStake] = useState<string | null>(null);
 
   useEffect(() => {
     const load = () =>
@@ -65,22 +60,59 @@ export default function Kasa() {
 
   const run = (body: unknown) => post(body).then(setBook).catch((e) => setErr(e.message));
 
-  const add = () => {
+  // Seçili maçı kupon satırına çevirir
+  const current = (): Leg | null => {
     const p = picks.find((x) => x.matchId === sel);
-    const o = Number(odds.replace(",", "."));
-    const s = Number(stake.replace(",", "."));
-    if (!p || !(o > 1) || !(s > 0)) return;
-    const m = tips(p).find((t) => t.id === tip) ?? tips(p)[0];
-    run({
-      action: "add",
-      bet: { matchId: p.matchId, date: today(), utcDate: p.match.utcDate, home: p.match.home, away: p.match.away, market: m.id, label: m.label, odds: o, stake: s },
-    }).then(() => {
+    if (!p) return null;
+    const t = tips(p).find((x) => x.id === tip) ?? tips(p)[0];
+    const o = Number(legOdds.replace(",", "."));
+    return { matchId: p.matchId, date: today(), utcDate: p.match.utcDate, home: p.match.home, away: p.match.away, market: t.id, label: t.label, conf: t.conf, ...(o > 1 ? { odds: o } : {}) };
+  };
+  const resetPick = () => {
+    setSel("");
+    setTip("");
+    setLegOdds("");
+  };
+  const pushLeg = () => {
+    const l = current();
+    if (!l || legs.some((x) => x.matchId === l.matchId)) return;
+    setLegs([...legs, l]);
+    resetPick();
+  };
+
+  const all = [...legs, ...(sel ? [current()!].filter(Boolean) : [])];
+  const autoTotal = all.length && all.every((l) => l.odds) ? Math.round(all.reduce((t, l) => t * l.odds!, 1) * 100) / 100 : null;
+  const totalText = total ?? (autoTotal ? String(autoTotal) : "");
+  const totalOdds = Number(totalText.replace(",", "."));
+  // Kupon güveni: maçların güvenlerinin çarpımı. Önerilen basış buna ve toplam orana göre.
+  const comboConf = all.length ? Math.round(all.reduce((t, l) => t * (l.conf ?? 0) / 100, 1) * 100) : 0;
+  const plan = book && all.length ? stakePlan(comboConf, totalOdds > 1 ? totalOdds : undefined, currentBank(book)) : null;
+  const stakeText = stake ?? (plan ? String(plan.amount) : "");
+
+  const add = () => {
+    const s = Number(stakeText.replace(",", "."));
+    if (!all.length || !(totalOdds > 1) || !(s > 0)) return;
+    const strip = ({ conf: _c, ...l }: Leg) => l; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const bet =
+      all.length === 1
+        ? { ...strip(all[0]), odds: totalOdds, stake: s }
+        : {
+            date: all[0].date,
+            utcDate: all.map((l) => l.utcDate!).sort().at(-1),
+            home: `${all.length} maçlı kupon`,
+            away: "",
+            market: "combo",
+            label: "Kombine",
+            odds: totalOdds,
+            stake: s,
+            legs: all.map(strip),
+          };
+    run({ action: "add", bet }).then(() => {
       setAdding(false);
-      setSel("");
-      setTip("");
-      setStakeTouched(false);
-      setOdds("");
-      setStake("");
+      resetPick();
+      setLegs([]);
+      setTotal(null);
+      setStake(null);
     });
   };
 
@@ -133,33 +165,55 @@ export default function Kasa() {
       </div>
 
       {adding && (
-        <div className="kform addform">
-          <label>Maç
-            <select value={sel} onChange={(e) => {
-              setSel(e.target.value);
-              const p = picks.find((x) => x.matchId === e.target.value);
-              const o = p?.odds?.rec && !p.odds.est ? String(p.odds.rec) : "";
-              setTip(p ? p.rec.id : "");
-              setOdds(o);
-              suggest(p, p ? p.rec.id : "", o);
-            }}>
-              <option value="">Bugünün önerilerinden seç…</option>
-              {picks.map((p) => <option key={p.matchId} value={p.matchId}>{p.match.home} - {p.match.away} · {p.rec.label}</option>)}
-            </select>
-          </label>
-          {sel && (() => {
-            const p = picks.find((x) => x.matchId === sel);
-            return p ? (
-              <label>Tip
-                <select value={tip} onChange={(e) => { setTip(e.target.value); setOdds(""); suggest(p, e.target.value, ""); }}>
-                  {tips(p).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
-              </label>
-            ) : null;
-          })()}
-          <label>Oran<input inputMode="decimal" placeholder="1.31" value={odds} onChange={(e) => { setOdds(e.target.value); suggest(picks.find((x) => x.matchId === sel), tip, e.target.value); }} /></label>
-          <label>Basılan (₺)<input inputMode="decimal" placeholder="500" value={stake} onChange={(e) => { setStake(e.target.value); setStakeTouched(true); }} /></label>
-          <button className="chip on" onClick={add} disabled={!sel || !odds || !stake}>Kaydet</button>
+        <div className="kform addform coupon">
+          <div className="cp-pick">
+            <label>Maç
+              <select value={sel} onChange={(e) => {
+                const p = picks.find((x) => x.matchId === e.target.value);
+                setSel(e.target.value);
+                setTip(p ? p.rec.id : "");
+                setLegOdds(p?.odds?.rec && !p.odds.est ? String(p.odds.rec) : "");
+              }}>
+                <option value="">Bugünün önerilerinden seç…</option>
+                {picks.filter((p) => !legs.some((l) => l.matchId === p.matchId)).map((p) => (
+                  <option key={p.matchId} value={p.matchId}>{p.match.home} - {p.match.away} · {p.rec.label}</option>
+                ))}
+              </select>
+            </label>
+            {sel && (() => {
+              const p = picks.find((x) => x.matchId === sel);
+              return p ? (
+                <label>Tip
+                  <select value={tip} onChange={(e) => { setTip(e.target.value); setLegOdds(""); }}>
+                    {tips(p).map((t) => <option key={t.id} value={t.id}>{t.label} · %{t.conf}</option>)}
+                  </select>
+                </label>
+              ) : null;
+            })()}
+            <label>Maç oranı<input inputMode="decimal" placeholder="1.30" value={legOdds} onChange={(e) => setLegOdds(e.target.value)} /></label>
+            <button className="chip" onClick={pushLeg} disabled={!sel}>+ Kupona ekle</button>
+          </div>
+
+          {all.length > 0 && (
+            <ul className="cp-legs">
+              {all.map((l, i) => (
+                <li key={l.matchId} className={i >= legs.length ? "draft" : ""}>
+                  <span><b>{l.home} - {l.away}</b> · {l.label}</span>
+                  <span className="cp-o">{l.odds ? l.odds.toFixed(2) : "–"}</span>
+                  {i < legs.length ? (
+                    <button aria-label="Çıkar" onClick={() => setLegs(legs.filter((x) => x.matchId !== l.matchId))}>✕</button>
+                  ) : <span className="cp-draft">seçili</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="cp-foot">
+            <label>{all.length > 1 ? "Toplam oran" : "Oran"}<input inputMode="decimal" placeholder="1.31" value={totalText} onChange={(e) => setTotal(e.target.value)} /></label>
+            <label>Basılan (₺)<input inputMode="decimal" placeholder="500" value={stakeText} onChange={(e) => setStake(e.target.value)} /></label>
+            <button className="chip on" onClick={add} disabled={!all.length || !(totalOdds > 1) || !stakeText}>Kaydet</button>
+          </div>
+          {all.length > 1 && <p className="cp-note">{all.length} maçlı kupon · kupon güveni %{comboConf}{plan ? ` · ${plan.tier}` : " · %75 altında olduğu için önerilen basış yok"}. Hepsi tutarsa kupon tutar.</p>}
         </div>
       )}
 
@@ -169,7 +223,7 @@ export default function Kasa() {
         {book.bets.map((x) => (
           <div key={x.id} className="brow">
             <div className="b-match">
-              <b>{x.home} - {x.away}</b>
+              <b>{x.legs ? x.home : `${x.home} - ${x.away}`}</b>
               <small>{fmt(x.date)}{x.score ? ` · MS ${x.score}` : ""}</small>
             </div>
             <div className="b-cell"><small>Basılan</small>{tl(x.stake)}</div>
@@ -194,6 +248,16 @@ export default function Kasa() {
                 {x.ok === true ? "Tuttu" : x.ok === false ? "Tutmadı" : "Bekliyor"}
               </span>
             </div>
+            {x.legs && (
+                <ul className="b-legs">
+                  {x.legs.map((l) => (
+                    <li key={l.matchId} className={l.ok === true ? "ok" : l.ok === false ? "no" : ""}>
+                      <i>{l.ok === true ? "✓" : l.ok === false ? "✕" : "•"}</i>
+                      {l.home} - {l.away} · {l.label}{l.odds ? ` @${l.odds.toFixed(2)}` : ""}{l.score ? ` (${l.score})` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
           </div>
         ))}
       </div>

@@ -484,3 +484,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .kt-pick { grid-area: pick; font-size: 14px; }
   .kt-score { grid-area: score; justify-self: end; }
 }
+
+/* Kombine kupon formu */
+.kform.addform.coupon { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; }
+.cp-pick, .cp-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.cp-pick label:first-child { flex: 2 1 260px; }
+.cp-pick label, .cp-foot label { flex: 1 1 120px; }
+.cp-legs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cp-legs li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, var(--card)); border: 1px solid var(--line); font-size: 14px; }
+.cp-legs li.draft { border-style: dashed; opacity: .8; }
+.cp-legs li > span:first-child { flex: 1; min-width: 0; }
+.cp-o { font-weight: 800; font-variant-numeric: tabular-nums; }
+.cp-legs button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+.cp-draft { font-size: 11px; color: var(--muted); font-weight: 700; }
+.cp-note { margin: 0; font-size: 13px; color: var(--muted); }
+.b-legs { grid-column: 1 / -1; list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+.b-legs li { display: flex; align-items: center; gap: 6px; }
+.b-legs i { font-style: normal; width: 14px; text-align: center; font-weight: 800; }
+.b-legs li.ok i { color: var(--exact); } .b-legs li.no i { color: var(--live); }

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const b = await loadBook();
     if (body.action === "add") {
       const x = body.bet;
-      if (!(x.odds > 1) || !(x.stake > 0) || !x.home || !x.away) throw new Error("Eksik bilgi");
+      if (!(x.odds > 1) || !(x.stake > 0) || !x.home || (!x.away && !x.legs?.length)) throw new Error("Eksik bilgi");
       b.bets.unshift({ ...x, id: `${Date.now()}` });
     } else if (body.action === "mark") {
       b.bets = b.bets.map((x) => (x.id === body.id ? { ...x, ok: body.ok ?? undefined } : x));
