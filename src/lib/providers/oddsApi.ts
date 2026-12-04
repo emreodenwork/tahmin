@@ -95,22 +95,29 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   const range = `commenceTimeFrom=${from}&commenceTimeTo=${to}`;
   // 1) Ücretsiz: hangi liglerde o gün maç var
   const active: string[] = [];
-  await Promise.all(
-    SPORTS.map(async (s) => {
-      const r = await fetch(`${BASE}/${s}/events?apiKey=${apiKey}&${range}`, { cache: "no-store" }).catch(() => null);
-      if (r?.ok && ((await r.json()) as unknown[]).length) active.push(s);
-    }),
-  );
+  // Sırayla: aynı anda çok istek atınca servis 429 dönüyor
+  let failed = 0;
+  for (const s of SPORTS) {
+    const r = await fetch(`${BASE}/${s}/events?apiKey=${apiKey}&${range}`, { cache: "no-store" }).catch(() => null);
+    if (!r || (!r.ok && r.status !== 404 && r.status !== 422)) failed++;
+    if (r?.ok && ((await r.json()) as unknown[]).length) active.push(s);
+  }
   // 2) Sadece o liglerin oranları (lig başı 2 kredi)
   const events: OddsEvent[] = [];
   let remaining: string | undefined;
   for (const s of active) {
     const r = await fetch(`${BASE}/${s}/odds?apiKey=${apiKey}&regions=eu&markets=h2h,totals&oddsFormat=decimal&${range}`, { cache: "no-store" });
     remaining = r.headers.get("x-requests-remaining") ?? remaining;
-    if (!r.ok) break;
+    if (!r.ok) {
+      failed++;
+      break;
+    }
     events.push(...((await r.json()) as RawEvent[]).map(slim));
   }
-  await setJSON(key, { at: Date.now(), events, remaining } satisfies Cached).catch(() => undefined);
+  // Hata olduysa ya da hiç oran gelmediyse kısa süre sonra yeniden denensin
+  const at = failed || !events.length ? Date.now() - REFRESH_MS + 20 * 60_000 : Date.now();
+  if (cached?.events.length && !events.length) return cached.events;
+  await setJSON(key, { at, events, remaining } satisfies Cached).catch(() => undefined);
   if (remaining) await setJSON("odds:remaining", remaining).catch(() => undefined);
   return events;
 }
