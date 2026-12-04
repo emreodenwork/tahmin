@@ -29,7 +29,7 @@ const SPORTS = [
   "soccer_france_coupe_de_france",
   "soccer_germany_bundesliga2",
 ];
-const REFRESH_MS = 12 * 3600_000;
+const REFRESH_MS = 24 * 3600_000; // günde bir çekim, lig başı 1 kredi: ayda ~300 kredi
 
 export interface OddsEvent {
   commence: string;
@@ -123,7 +123,7 @@ export async function oddsForDay(date: string): Promise<OddsEvent[]> {
   const events: OddsEvent[] = [];
   let remaining: string | undefined;
   for (const s of active) {
-    const r = await get(`${BASE}/${s}/odds?apiKey=${apiKey}&regions=eu&markets=h2h,totals&oddsFormat=decimal&${range}`);
+    const r = await get(`${BASE}/${s}/odds?apiKey=${apiKey}&regions=eu&markets=totals&oddsFormat=decimal&${range}`);
     await wait(250);
     remaining = r?.headers.get("x-requests-remaining") ?? remaining;
     if (!r?.ok) {
