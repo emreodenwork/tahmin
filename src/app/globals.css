@@ -357,3 +357,43 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .kgrid.k3 .kb-title { grid-column: 1; }
 .kgrid.k3 .kb-pct { grid-row: 1; grid-column: 2; }
 .kgrid.k3 .kb-count { grid-column: 1 / -1; }
+
+/* Karne (yeniden tasarım) */
+.kr { max-width: 760px; margin: 0 auto; padding-bottom: 12px; }
+.kr-head { margin: 28px 0 18px; }
+.kr-head h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
+.kr-head p { margin: 4px 0 0; color: var(--muted); }
+.kr-hero { display: flex; align-items: center; gap: 28px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 28px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06); }
+.ring { width: 148px; height: 148px; flex: none; }
+.ring-bg { fill: none; stroke: var(--line); stroke-width: 12; }
+.ring-fg { fill: none; stroke-width: 12; stroke-linecap: round; stroke: var(--accent); transition: stroke-dasharray .6s ease; }
+.ring.mid .ring-fg { stroke: var(--outcome); } .ring.low .ring-fg { stroke: var(--live); } .ring.none .ring-fg { stroke: transparent; }
+.ring-num { fill: var(--ink); font-size: 30px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.kr-hero-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kr-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.kr-big { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kr-big small { font-size: 20px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.kr-sub { color: var(--muted); font-size: 15px; }
+.kr-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pill { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 12%, transparent); color: var(--muted); }
+.pill.ok { background: color-mix(in srgb, var(--exact) 14%, transparent); color: var(--exact); }
+.pill.no { background: color-mix(in srgb, var(--live) 14%, transparent); color: var(--live); }
+.kr-h2 { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 32px 0 12px; }
+.kr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.kr-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.kr-card-label { font-weight: 700; font-size: 15px; }
+.kr-card-pct { font-size: 32px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kr-card.good .kr-card-pct { color: var(--exact); } .kr-card.mid .kr-card-pct { color: var(--outcome); } .kr-card.low .kr-card-pct { color: var(--live); }
+.kr-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.kr-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.kr-card.mid .kr-bar span { background: var(--outcome); } .kr-card.low .kr-bar span { background: var(--live); }
+.kr-card-count { color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .kr-hero { flex-direction: column; text-align: center; padding: 24px 18px; gap: 18px; }
+  .kr-hero-text { align-items: center; }
+  .kr-big { font-size: 38px; }
+  .kr-grid { grid-template-columns: repeat(2, 1fr); }
+  .kr-card-pct { font-size: 28px; }
+}
+.kr-meta { color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 6px; }
+.kr-meta b.no { color: var(--live); }
