@@ -106,6 +106,8 @@ export interface HighlightPick extends Pick {
   avgGoals: number;
   /** Algoritmanın ana önerisi ve güveni; sıralama buna göre */
   rec: Recommendation;
+  /** %70 altındaki diğer tahminler (bilgi amaçlı) */
+  others?: { id: Market; short: string; confidence: number }[];
   league: LeagueCtx | null;
   /** Ev sahibi iç saha / deplasman dış saha maçlarıyla mı değerlendirildi */
   venueOnly: { home: boolean; away: boolean };
@@ -123,6 +125,7 @@ export interface HighlightsResult {
 }
 
 const SIGNAL_MIN = 70;
+import { MIN_PICK } from "./matchesClient";
 
 /** Bir maçı ağırlıklı modelle değerlendirir; yeterli veri yoksa null */
 export function analyze(m: Match, allPool: Match[], byName?: (n: string, country?: string) => string | undefined): HighlightPick | null {
@@ -152,6 +155,12 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
     .filter((p) => p.market !== main.market && p.confidence >= SIGNAL_MIN)
     .sort((x, y) => y.confidence - x.confidence)
     .map(toHit);
+  // Sadece gösterim için: %70 altındaki diğer tahminler (karnede sayılmaz)
+  const others = preds
+    .filter((p) => p.market !== main.market && p.confidence < SIGNAL_MIN)
+    .sort((x, y) => y.confidence - x.confidence)
+    .slice(0, 3)
+    .map((p) => ({ id: p.market, short: MARKET_LABEL[p.market].short, confidence: p.confidence }));
   const hf = toForm(h);
   const af = toForm(a);
   const rules = evaluateRules({ ...m, home: h.name, away: a.name }, [...h.list, ...a.list].map((x) => x))?.hits ?? [];
@@ -159,6 +168,7 @@ export function analyze(m: Match, allPool: Match[], byName?: (n: string, country
     matchId: m.id,
     match: m,
     hits: signals,
+    others,
     rules,
     home: hf,
     away: af,
@@ -216,7 +226,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
   if (!day.demo && storeEnabled() && date >= TRACK_START && date <= localDay(new Date(), tz)) {
     await mergePicks(
       date,
-      picks.slice(0, 10).map((p) => {
+      picks.filter((p) => p.rec.confidence >= MIN_PICK).slice(0, 10).map((p) => {
         const ok = settledOutcome(p.rec.id, p.match);
         return {
           matchId: p.matchId,

@@ -8,6 +8,7 @@ import PickCard from "@/components/PickCard";
 import { useDay, tz, today } from "@/lib/useDay";
 import { settledOutcome as ruleOutcome } from "@/lib/ruleOutcome";
 import { savePicks } from "@/lib/savedPicks";
+import { MIN_PICK } from "@/lib/matchesClient";
 
 export default function Picks() {
   const [date, setDate] = useDay();
@@ -41,20 +42,20 @@ export default function Picks() {
 
   // Görülen Top 10'u tarayıcıda sakla (kaynak sonradan düşse de karnede kalsın)
   useEffect(() => {
-    if (hl && date && date <= today() && hl.picks.length) savePicks(date, hl.picks.slice(0, 10));
+    if (hl && date && date <= today() && hl.picks.length) savePicks(date, hl.picks.filter((p) => p.rec.confidence >= MIN_PICK).slice(0, 10));
   }, [hl, date]);
 
   // Geçmiş günlerde hepsi oynanmış olduğu için bitenler her zaman gösterilir
   const past = !!date && date < today();
   const list = useMemo(() => {
-    let ps = hl?.picks ?? [];
+    let ps = (hl?.picks ?? []).filter((p) => p.rec.confidence >= MIN_PICK);
     if (!past && !showPlayed) ps = ps.filter((p) => p.match.status !== "FINISHED");
     // Sunucu zaten en güvenliden en güvensize sıralıyor
     return ps.slice(0, 10);
   }, [hl, past, showPlayed]);
 
   // Günün en güvenli 2 önerisi "Önerilen" etiketi alır (bitenler gizlense de aynı 2 maç kalır)
-  const featured = useMemo(() => new Set((hl?.picks ?? []).slice(0, 2).map((p) => p.matchId)), [hl]);
+  const featured = useMemo(() => new Set((hl?.picks ?? []).filter((p) => p.rec.confidence >= MIN_PICK).slice(0, 2).map((p) => p.matchId)), [hl]);
 
   const done = list.filter((p) => p.match.status === "FINISHED");
   const won = done.filter((p) => ruleOutcome(p.rec.id, p.match) === true).length;

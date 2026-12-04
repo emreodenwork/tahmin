@@ -6,6 +6,7 @@ import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
 import { MANUAL_PICKS } from "@/data/manualPicks";
 import { readPicks, writePicks } from "./store";
+import { MIN_PICK } from "./matchesClient";
 
 // Başarı karnesi: son N günün maçlarını, her maçtan ÖNCEKİ veriyle yeniden değerlendirip
 // önerilerin tutup tutmadığını sayar (geriye dönük test). Sunucuda kayıt tutmaya gerek kalmaz.
@@ -175,7 +176,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     });
     if (useStored) {
       let dirty = false;
-      const sorted = [...stored].sort((a, b) => b.confidence - a.confidence);
+      const sorted = [...stored].filter((x) => x.confidence >= MIN_PICK).sort((a, b) => b.confidence - a.confidence);
       for (const sp of sorted) {
         let m = ms.find((x) => x.id === sp.matchId);
         // Günün listesinde yoksa (eski gün, kupa maçı) maçın kendisini kaynağından sor

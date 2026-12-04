@@ -397,3 +397,4 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .kr-meta { color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 6px; }
 .kr-meta b.no { color: var(--live); }
+.rchip.dim { opacity: .6; background: transparent; border: 1px dashed var(--line); }
