@@ -62,7 +62,13 @@ export default function PickCard({ p, rank, featured }: { p: HighlightPick; rank
         <span className="rec-label">Öneri</span>
         <span className="rchip big">{p.rec.label}</span>
         <Verdict id={p.rec.id} p={p} />
-        {p.odds?.rec && <OddsBadge odds={p.odds.rec} conf={conf} bookmaker={p.odds.bookmaker} />}
+        {p.odds?.rec ? (
+          <OddsBadge odds={p.odds.rec} conf={conf} bookmaker={p.odds.bookmaker} />
+        ) : p.odds?.line && p.odds.overLine ? (
+          <span className="odds" title={`${p.odds.bookmaker} ana çizgisi`}>
+            Piyasa {p.odds.line} Üst <b>{p.odds.overLine.toFixed(2)}</b>
+          </span>
+        ) : null}
       </div>
       <ul className="pc-reasons">{p.rec.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
 

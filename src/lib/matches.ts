@@ -5,6 +5,7 @@ import { apiFootball } from "./providers/apiFootball";
 import { theSportsDb } from "./providers/theSportsDb";
 import { getOdds, type Odds } from "./providers/apiFootball";
 import { demo } from "./providers/demo";
+import { espn, espnOdds } from "./providers/espn";
 import { mergePicks, storeEnabled } from "./store";
 import { settledOutcome } from "./ruleOutcome";
 import { TRACK_START } from "./trackStart";
@@ -14,7 +15,7 @@ import { leagueContext, predictMarkets, side, toForm, toHit, MARKET_LABEL, type 
 // Öncelik sırası: aynı maç birden çok kaynakta varsa ilk kaynaktaki kayıt kalır.
 // TheSportsDB, API-Football'dan önce: Süper Lig ve Avrupa kupalarında son 5 maç verisi
 // TheSportsDB'den geldiği için maçın da aynı kaynaktan (aynı takım kimlikleriyle) gelmesi gerekiyor.
-const PROVIDERS: Provider[] = [footballData, theSportsDb, apiFootball];
+const PROVIDERS: Provider[] = [footballData, theSportsDb, espn, apiFootball];
 
 function norm(s: string) {
   return s
@@ -30,8 +31,11 @@ function norm(s: string) {
 /** Aynı maçın farklı kaynaklardaki kayıtları: aynı başlama saati ve ev sahibi ya da deplasman adı tutuyor */
 function dedupeKeys(m: Match) {
   const t = m.utcDate.slice(0, 16);
-  return [`${t}|h:${norm(m.home).slice(0, 5)}`, `${t}|a:${norm(m.away).slice(0, 5)}`];
+  const distinctive = [...words(m.home), ...words(m.away)].filter((w) => w.length >= 4 && !COMMON.test(w));
+  return [`${t}|h:${norm(m.home).slice(0, 5)}`, `${t}|a:${norm(m.away).slice(0, 5)}`, ...distinctive.map((w) => `${t}|w:${w}`)];
 }
+// Birçok kulüpte geçen, tek başına maçı ayırt etmeyen kelimeler
+const COMMON = /^(united|city|real|sporting|athletic|atletico|inter|club|dinamo|dynamo|olympique|racing|town|rovers|wanderers|hotspur|albion|county|calcio|sport|spor|istanbul|deportivo|borussia|stade|union|lions)$/;
 
 export interface MatchesResult {
   matches: Match[];
@@ -74,6 +78,7 @@ const BY_PREFIX: Record<string, Provider> = {
   fd: footballData,
   af: apiFootball,
   tsdb: theSportsDb,
+  espn,
   demo,
 };
 
@@ -107,7 +112,7 @@ export interface HighlightPick extends Pick {
   /** Eski kural seti (son 5 maç) — maç listesindeki rozetler için */
   rules: Pick["hits"];
   /** Piyasa oranı (API-Football, sadece Top öneriler ve yakın günler) */
-  odds?: { bookmaker: string; rec?: number; values: Odds };
+  odds?: { bookmaker: string; rec?: number; values: Odds; line?: number; overLine?: number };
 }
 
 export interface HighlightsResult {
@@ -228,7 +233,7 @@ export async function getHighlights(date: string, tz: string): Promise<Highlight
       }),
     ).catch(() => undefined);
   }
-  await attachOdds(date, tz, picks.slice(0, ODDS_TOP), notes);
+  await attachOdds(date, tz, picks, notes);
   // Yanıtı küçük tutmak için takım maç listelerini kısalt
   for (const p of picks) {
     p.home = { ...p.home, matches: p.home.matches.map(slim) };
@@ -311,7 +316,28 @@ const ODDS_TOP = 5;
  * karşılığı başlama saati ve takım adıyla bulunur. Ücretsiz paket sadece dün/bugün/yarın verir.
  */
 async function attachOdds(date: string, tz: string, picks: HighlightPick[], notes: string[]) {
-  if (!apiFootball.enabled() || !picks.length) return;
+  if (!picks.length) return;
+  // 1) ESPN (ücretsiz): DraftKings'in ana alt/üst çizgisi. Çizgi önerinin pazarıyla aynıysa oran eklenir.
+  if (espn.enabled()) {
+    try {
+      const em = await espn.getMatches(date, tz);
+      const index = new Map<string, Match>();
+      for (const m of em) for (const k of dedupeKeys(m)) index.set(k, m);
+      for (const p of picks) {
+        const m = p.match.source === "ESPN" ? p.match : dedupeKeys(p.match).map((k) => index.get(k)).find(Boolean);
+        const o = m && espnOdds(m.id);
+        if (!o?.over) continue;
+        const market = o.line === 2.5 ? "over25" : o.line === 1.5 ? "over15" : null;
+        const values: Odds = { bookmaker: o.bookmaker, ...(market ? { [market]: o.over } : {}) };
+        p.odds = { bookmaker: o.bookmaker, rec: market === p.rec.id ? o.over : undefined, values, line: o.line, overLine: o.over };
+      }
+    } catch {
+      /* oran yoksa kartlar oransız görünür */
+    }
+  }
+  // 2) API-Football (anahtar varsa ve hesap açıksa) eksik kalanlar için
+  const rest = picks.slice(0, ODDS_TOP).filter((p) => !p.odds?.rec);
+  if (!apiFootball.enabled() || !rest.length) return;
   let af: Match[];
   try {
     af = await apiFootball.getMatches(date, tz);
@@ -323,7 +349,7 @@ async function attachOdds(date: string, tz: string, picks: HighlightPick[], note
   for (const m of af) for (const k of dedupeKeys(m)) index.set(k, m);
   let failed = false;
   await Promise.all(
-    picks.map(async (p) => {
+    rest.map(async (p) => {
       const m = p.match.source === "API-Football" ? p.match : dedupeKeys(p.match).map((k) => index.get(k)).find(Boolean);
       if (!m) return;
       try {

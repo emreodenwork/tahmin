@@ -1,6 +1,6 @@
 import type { Match } from "./types";
 import { addDays, localDay, localHour, DAY_START_HOUR } from "./dates";
-import { analyze, getMatches, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
+import { analyze, getMatchDetail, getMatches, loadPool, nameIndex, sortPicks, type HighlightPick } from "./matches";
 import { demo } from "./providers/demo";
 import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
@@ -167,7 +167,11 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
       let dirty = false;
       const sorted = [...stored].sort((a, b) => b.confidence - a.confidence);
       for (const sp of sorted) {
-        const m = ms.find((x) => x.id === sp.matchId);
+        let m = ms.find((x) => x.id === sp.matchId);
+        // Günün listesinde yoksa (eski gün, kupa maçı) maçın kendisini kaynağından sor
+        if (!m && sp.ok == null && Date.parse(sp.utcDate) < Date.now()) {
+          m = (await getMatchDetail(sp.matchId).catch(() => null))?.match ?? undefined;
+        }
         let ok: boolean | null = m ? ruleOutcome(sp.market, m) : null;
         if (ok != null && m) {
           const score = `${m.homeScore}-${m.awayScore}`;
