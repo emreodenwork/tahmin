@@ -162,8 +162,9 @@ interface EspnLiveEvent {
       score?: string;
       team: { id: string; displayName: string; logo?: string };
       statistics?: { name: string; displayValue?: string }[];
+      linescores?: { value?: number; displayValue?: string }[];
     }[];
-    details?: { redCard?: boolean; type?: { text?: string }; team?: { id?: string } }[];
+    details?: { redCard?: boolean; scoringPlay?: boolean; clock?: { displayValue?: string }; type?: { text?: string }; team?: { id?: string } }[];
   }[];
 }
 
@@ -183,6 +184,9 @@ export interface LiveMatch {
   clock: string;
   homeReds: number;
   awayReds: number;
+  /** İlk yarı skoru (ikinci yarıda) */
+  htHome?: number;
+  htAway?: number;
   homeStats: { shots?: number; onTarget?: number; corners?: number; possession?: number };
   awayStats: { shots?: number; onTarget?: number; corners?: number; possession?: number };
 }
@@ -217,7 +221,17 @@ function toLive(lg: string, comp: string, e: EspnLiveEvent): LiveMatch | null {
     possession: stat(x.statistics, "possessionPct"),
   });
   const halftime = /HALFTIME/.test(c.status.type.name);
+  // İlk yarı skoru: önce periyot skorları, yoksa 45. dakikaya kadarki goller
+  const firstHalf = (x: typeof h) => {
+    const v = x.linescores?.[0]?.value ?? Number(x.linescores?.[0]?.displayValue);
+    if (v != null && isFinite(v)) return v;
+    if (!c.details) return undefined;
+    return c.details.filter((d) => d.scoringPlay && d.team?.id === x.team.id && parseInt(d.clock?.displayValue ?? "99", 10) <= 45).length;
+  };
+  const second = !halftime && (c.status.period ?? 1) >= 2;
   return {
+    htHome: second ? firstHalf(h) : undefined,
+    htAway: second ? firstHalf(a) : undefined,
     id: `espn:${lg}:${e.id}`,
     league: comp,
     leagueId: lg,
