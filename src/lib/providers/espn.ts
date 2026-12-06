@@ -143,3 +143,117 @@ export const espn: Provider = {
     return { match: m, h2h: [], homeLast: [], awayLast: [], notes: ["Bu maç ESPN'den geliyor; geçmiş maç listesi yok."] };
   },
 };
+
+// ---- Canlı maçlar (dakika, kırmızı kart, şut istatistikleri) ----
+
+/** Ligin maç başı gol ortalaması (canlı modelin temel hızı) */
+export const LEAGUE_GOALS: Record<string, number> = {
+  "tur.1": 2.8, "eng.1": 2.85, "esp.1": 2.6, "ita.1": 2.65, "ger.1": 3.1, "fra.1": 2.75,
+  "ned.1": 3.1, "por.1": 2.6, "uefa.champions": 3.0, "uefa.europa": 2.8, "uefa.europa.conf": 2.8,
+};
+
+interface EspnLiveEvent {
+  id: string;
+  date: string;
+  competitions: {
+    status: { clock?: number; displayClock?: string; period?: number; type: { name: string; state: string } };
+    competitors: {
+      homeAway: "home" | "away";
+      score?: string;
+      team: { id: string; displayName: string; logo?: string };
+      statistics?: { name: string; displayValue?: string }[];
+    }[];
+    details?: { redCard?: boolean; type?: { text?: string }; team?: { id?: string } }[];
+  }[];
+}
+
+export interface LiveMatch {
+  id: string;
+  league: string;
+  leagueId: string;
+  home: string;
+  away: string;
+  homeLogo?: string;
+  awayLogo?: string;
+  homeGoals: number;
+  awayGoals: number;
+  minute: number;
+  period: number;
+  halftime: boolean;
+  clock: string;
+  homeReds: number;
+  awayReds: number;
+  homeStats: { shots?: number; onTarget?: number; corners?: number; possession?: number };
+  awayStats: { shots?: number; onTarget?: number; corners?: number; possession?: number };
+}
+
+/** "45'+2'" → 47, "67'" → 67; yoksa saat saniyesinden */
+function parseMinute(display: string | undefined, clock: number | undefined): number {
+  const m = display?.match(/(\d+)'?(?:\s*\+\s*(\d+))?/);
+  if (m) return Number(m[1]) + (m[2] ? Number(m[2]) : 0);
+  return clock ? Math.floor(clock / 60) : 0;
+}
+
+function stat(list: { name: string; displayValue?: string }[] | undefined, ...names: string[]): number | undefined {
+  for (const n of names) {
+    const v = list?.find((s) => s.name === n)?.displayValue;
+    if (v != null && v !== "" && isFinite(Number(v))) return Number(v);
+  }
+  return undefined;
+}
+
+function toLive(lg: string, comp: string, e: EspnLiveEvent): LiveMatch | null {
+  const c = e.competitions[0];
+  if (!c || c.status.type.state !== "in") return null;
+  const h = c.competitors.find((x) => x.homeAway === "home");
+  const a = c.competitors.find((x) => x.homeAway === "away");
+  if (!h || !a) return null;
+  const reds = (teamId: string) =>
+    (c.details ?? []).filter((d) => (d.redCard || /red card/i.test(d.type?.text ?? "")) && d.team?.id === teamId).length;
+  const st = (x: typeof h) => ({
+    shots: stat(x.statistics, "totalShots", "shots"),
+    onTarget: stat(x.statistics, "shotsOnTarget"),
+    corners: stat(x.statistics, "wonCorners", "cornerKicks"),
+    possession: stat(x.statistics, "possessionPct"),
+  });
+  const halftime = /HALFTIME/.test(c.status.type.name);
+  return {
+    id: `espn:${lg}:${e.id}`,
+    league: comp,
+    leagueId: lg,
+    home: h.team.displayName,
+    away: a.team.displayName,
+    homeLogo: h.team.logo,
+    awayLogo: a.team.logo,
+    homeGoals: Number(h.score ?? 0) || 0,
+    awayGoals: Number(a.score ?? 0) || 0,
+    minute: halftime ? 45 : parseMinute(c.status.displayClock, c.status.clock),
+    period: halftime ? 1 : c.status.period ?? 1,
+    halftime,
+    clock: halftime ? "İY" : c.status.displayClock ?? "",
+    homeReds: reds(h.team.id),
+    awayReds: reds(a.team.id),
+    homeStats: st(h),
+    awayStats: st(a),
+  };
+}
+
+/** Şu an oynanan bütün maçlar (her lig için tek istek, 30 sn önbellek) */
+export async function getLiveMatches(): Promise<{ matches: LiveMatch[]; errors: string[] }> {
+  const results = await Promise.allSettled(
+    Object.keys(LEAGUES).map(async (lg) => {
+      const res = await fetch(`${BASE}/${lg}/scoreboard`, { next: { revalidate: 30 } });
+      if (!res.ok) throw new Error(`ESPN ${lg} ${res.status}`);
+      const j = (await res.json()) as { leagues?: { name?: string }[]; events?: EspnLiveEvent[] };
+      const comp = j.leagues?.[0]?.name ?? lg;
+      return (j.events ?? []).map((e) => toLive(lg, comp, e)).filter((m): m is LiveMatch => !!m);
+    }),
+  );
+  const matches: LiveMatch[] = [];
+  const errors: string[] = [];
+  for (const r of results) {
+    if (r.status === "fulfilled") matches.push(...r.value);
+    else errors.push(r.reason instanceof Error ? r.reason.message : String(r.reason));
+  }
+  return { matches, errors };
+}
