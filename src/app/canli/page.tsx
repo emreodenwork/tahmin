@@ -8,21 +8,39 @@ import type { LiveResult, LiveRow } from "@/app/api/live/route";
 
 const Reds = ({ n }: { n: number }) => (n > 0 ? <span className="lv-red" title={`${n} kırmızı kart`}>{"▮".repeat(n)}</span> : null);
 
-const pair = (h?: number, a?: number) => (h == null && a == null ? "-" : `${h ?? 0}-${a ?? 0}`);
+function StatRow({ label, h, a }: { label: string; h?: number; a?: number }) {
+  if (h == null && a == null) return null;
+  const tot = (h ?? 0) + (a ?? 0);
+  const pct = tot ? ((h ?? 0) / tot) * 100 : 50;
+  return (
+    <div className="lv-stat">
+      <b>{h ?? 0}</b>
+      <div className="lv-sbar">
+        <span>{label}</span>
+        <div><i style={{ width: `${pct}%` }} /></div>
+      </div>
+      <b>{a ?? 0}</b>
+    </div>
+  );
+}
 
-function LiveCard({ r, rank }: { r: LiveRow; rank?: number }) {
+function LiveCard({ r }: { r: LiveRow }) {
   const m = r.match;
   const [best, ...rest] = r.analysis.picks;
   const tone = best ? (best.confidence >= 90 ? "hot" : "warm") : "quiet";
+  const minute = m.halftime ? "İY" : m.clock || `${m.minute}'`;
+  const sub = [m.htHome != null && m.htAway != null ? `İY ${m.htHome}-${m.htAway}` : "", m.league].filter(Boolean).join(" · ");
   return (
     <article className={`pcard lv ${tone}`}>
-      <div className="pc-top">
-        <span className="pc-rank">{rank ?? ""}</span>
-        <div className="pc-teams">
-          <div className="pc-title lv-title">
-            <b>{m.home}<Reds n={m.homeReds} /> - {m.away}<Reds n={m.awayReds} /></b>
+      <div className="lv-top">
+        <div className="lv-main">
+          <div className="lv-line">
+            <span className="lv-min">{minute}</span>
+            <span className="lv-tm">{m.home}<Reds n={m.homeReds} /></span>
+            <span className="lv-sc">{m.homeGoals} - {m.awayGoals}</span>
+            <span className="lv-tm">{m.away}<Reds n={m.awayReds} /></span>
           </div>
-          <small><span className="live">● {m.clock || `${m.minute}'`}</span> · {m.league}</small>
+          <small className="lv-sub">{sub}</small>
         </div>
         {best && (
           <div className="pc-score">
@@ -33,30 +51,22 @@ function LiveCard({ r, rank }: { r: LiveRow; rank?: number }) {
       </div>
 
       {best ? (
-        <>
-          <div className="pc-rec">
-            <span className="rec-label">Canlı tahmin</span>
-            <span className="rchip big">{best.label}</span>
-          </div>
-          <ul className="pc-reasons">{r.analysis.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
-        </>
+        <div className="lv-pick">
+          <span className="rec-label">Canlı tahmin</span>
+          <span className="rchip big">{best.label}</span>
+          {rest.slice(0, 3).map((p) => <span key={p.id} className="rchip">{p.label} %{p.confidence}</span>)}
+          <p className="lv-why">{r.analysis.reasons.join(" · ")}</p>
+        </div>
       ) : (
         <p className="lv-none">Şu an %75 üstü güvenli tahmin yok.</p>
       )}
 
-      <div className="pc-stats">
-        <span className="lv-sc"><b>{m.homeGoals}-{m.awayGoals}</b> skor</span>
-        <span><b>{pair(m.homeStats.shots, m.awayStats.shots)}</b> şut</span>
-        <span><b>{pair(m.homeStats.onTarget, m.awayStats.onTarget)}</b> isabetli</span>
-        <span><b>{pair(m.homeStats.corners, m.awayStats.corners)}</b> korner</span>
+      <div className="lv-stats">
+        <StatRow label="Şut" h={m.homeStats.shots} a={m.awayStats.shots} />
+        <StatRow label="İsabetli şut" h={m.homeStats.onTarget} a={m.awayStats.onTarget} />
+        <StatRow label="Korner" h={m.homeStats.corners} a={m.awayStats.corners} />
+        <StatRow label="Topla oynama %" h={m.homeStats.possession != null ? Math.round(m.homeStats.possession) : undefined} a={m.awayStats.possession != null ? Math.round(m.awayStats.possession) : undefined} />
       </div>
-
-      {rest.length > 0 && (
-        <div className="pc-extra">
-          <span className="rec-label">Diğer</span>
-          {rest.slice(0, 4).map((p) => <span key={p.id} className="rchip">{p.label} %{p.confidence}</span>)}
-        </div>
-      )}
     </article>
   );
 }
@@ -100,7 +110,7 @@ export default function Canli() {
         <div className="empty">Şu an oynanan maç yok.</div>
       ) : (
         <div className="plist">
-          {withPick.map((r, i) => <LiveCard key={r.match.id} r={r} rank={i + 1} />)}
+          {withPick.map((r) => <LiveCard key={r.match.id} r={r} />)}
           {withPick.length === 0 && <div className="empty small">Oynanan {others.length} maçta şu an %75 üstü tahmin yok.</div>}
           {others.map((r) => <LiveCard key={r.match.id} r={r} />)}
         </div>
