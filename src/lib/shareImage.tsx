@@ -105,10 +105,8 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
     >
       {kind === "tahmin" && compact ? null : kind === "tahmin" ? (
         <div style={{ display: "flex", justifyContent: "center", width: 92 * k, flexShrink: 0, fontSize: 31 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.5 }}>{r.time ?? ""}</div>
-      ) : (
-        <Mark ok={r.ok} size={(compact ? 46 : 54) * k} />
-      )}
-      {compact ? null : <div style={{ width: 1.5, height: h * 0.55, background: "rgba(125,255,176,0.2)", display: "flex", flexShrink: 0 }} />}
+      ) : null}
+      {compact || kind === "sonuc" ? null : <div style={{ width: 1.5, height: h * 0.55, background: "rgba(125,255,176,0.2)", display: "flex", flexShrink: 0 }} />}
       <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
         {compact ? (
           <div style={{ display: "flex", flexDirection: "column", fontSize: 26 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.5, lineHeight: 1.15 }}>
@@ -144,6 +142,7 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
         </div>
         <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(r.confidence)} güven</div>
       </div>
+      {kind === "sonuc" ? <Mark ok={r.ok} size={(compact ? 46 : 58) * k} /> : null}
     </div>
   );
 }
