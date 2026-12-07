@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Row = { time?: string; home: string; away: string; label: string; confidence: number; score?: string; ok?: boolean | null };
-type Kind = "tahmin" | "sonuc";
+type Kind = "tahmin" | "sonuc" | "bulten";
 
 const istDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
 const trDate = (d: string) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
@@ -11,6 +11,20 @@ const trDay = (d: string) => new Intl.DateTimeFormat("tr-TR", { weekday: "long",
 
 function tweet(kind: Kind, date: string, rows: Row[]) {
   if (!rows.length) return "";
+  if (kind === "bulten") {
+    const top = [...rows].sort((a, b) => b.confidence - a.confidence)[0];
+    return [
+      `🌙 Akşam bültenimiz hazır | ${trDate(date)} ${trDay(date)}`,
+      ``,
+      `${rows.length} maç, hepsi %75 üzeri güven.`,
+      `${rows.length - 1} tanesi görselde 👇`,
+      ``,
+      `🔒 Günün bankosu (%${Math.round(top.confidence)} güven) sadece üyelerimizde.`,
+      `Tamamı için aylık üyelik: DM 📩`,
+      ``,
+      `#maçtahmini #futbol`,
+    ].join("\n");
+  }
   if (kind === "tahmin") {
     const top = [...rows].sort((a, b) => b.confidence - a.confidence)[0];
     return [
@@ -36,7 +50,7 @@ function tweet(kind: Kind, date: string, rows: Row[]) {
 function Card({ kind, date }: { kind: Kind; date: string }) {
   const [v, setV] = useState(0);
   const [copied, setCopied] = useState(false);
-  const q = `tur=${kind}&date=${date}`;
+  const q = `tur=${kind === "bulten" ? "tahmin&kilit=1" : kind}&date=${date}`;
   const key = `${q}&v=${v}`;
   const [got, setGot] = useState<{ key: string; rows: Row[] } | null>(null);
   const rows = got?.key === key ? got.rows : null;
@@ -54,7 +68,7 @@ function Card({ kind, date }: { kind: Kind; date: string }) {
   return (
     <div className="league" style={{ padding: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <b>{kind === "tahmin" ? "Günün maçları" : "Günün karnesi"}</b>
+        <b>{kind === "tahmin" ? "Günün maçları" : kind === "bulten" ? "Akşam bülteni (banko kilitli)" : "Günün karnesi"}</b>
         <button className="chip" onClick={() => setV(v + 1)}>Yenile</button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -77,6 +91,7 @@ export default function Paylas() {
       <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="chip" style={{ marginBottom: 14 }} />
       <div style={{ display: "grid", gap: 14 }}>
         <Card kind="tahmin" date={date} />
+        <Card kind="bulten" date={date} />
         <Card kind="sonuc" date={date} />
       </div>
     </div>
