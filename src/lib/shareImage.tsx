@@ -1,4 +1,4 @@
-// Twitter için paylaşım görselleri: "Günün tahminleri" ve "Günün sonucu" (1080x1350)
+// Twitter için paylaşım görselleri: "Günün maçları" ve "Günün karnesi" (yatay 1600x900, 16:9)
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,8 +17,8 @@ export interface ShareRow {
 
 export type ShareKind = "tahmin" | "sonuc";
 
-const W = 1080;
-const H = 1350;
+const W = 1600;
+const H = 900;
 const C = {
   bg1: "#142219",
   bg2: "#0a0f0c",
@@ -83,17 +83,19 @@ function Mark({ ok, size }: { ok: boolean | null | undefined; size: number }) {
   );
 }
 
-function Row({ r, kind, h, top }: { r: ShareRow; kind: ShareKind; h: number; top: boolean }) {
-  const k = Math.min(1.25, h / 96);
+function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h: number; w: number; top: boolean; compact: boolean }) {
+  const k = compact ? Math.min(0.92, h / 120) : Math.min(1.15, h / 110);
   const missed = kind === "sonuc" && r.ok === false;
+  const n = compact ? (kind === "sonuc" ? 13 : 15) : 20;
   return (
     <div
       style={{
         display: "flex",
         alignItems: "center",
         height: h,
-        gap: 22 * k,
-        padding: `0 ${26 * k}px`,
+        width: w,
+        gap: (compact ? 16 : 20) * k,
+        padding: `0 ${24 * k}px`,
         borderRadius: 22,
         background: top ? "linear-gradient(90deg, rgba(64,48,12,0.9), rgba(14,22,16,0.92))" : "linear-gradient(90deg, rgba(22,44,30,0.9), rgba(10,18,13,0.92))",
         border: top ? "2px solid rgba(240,185,63,0.75)" : "1.5px solid rgba(125,255,176,0.22)",
@@ -101,40 +103,46 @@ function Row({ r, kind, h, top }: { r: ShareRow; kind: ShareKind; h: number; top
         opacity: missed ? 0.72 : 1,
       }}
     >
-      {kind === "tahmin" ? (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 96 * k, flexShrink: 0 }}>
-          <div style={{ display: "flex", fontSize: 32 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.5 }}>{r.time ?? ""}</div>
-        </div>
+      {kind === "tahmin" && compact ? null : kind === "tahmin" ? (
+        <div style={{ display: "flex", justifyContent: "center", width: 92 * k, flexShrink: 0, fontSize: 31 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.5 }}>{r.time ?? ""}</div>
       ) : (
-        <Mark ok={r.ok} size={56 * k} />
+        <Mark ok={r.ok} size={(compact ? 46 : 54) * k} />
       )}
-      <div style={{ width: 1.5, height: h * 0.55, background: "rgba(125,255,176,0.2)", display: "flex", flexShrink: 0 }} />
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", fontSize: 31 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.6 }}>
-          {cut(r.home, 17)} – {cut(r.away, 17)}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", fontSize: 20 * k, fontWeight: 700, color: C.muted, marginTop: 4 * k }}>
-          {top && kind === "tahmin" ? <span style={{ color: C.gold, marginRight: 10 }}>GÜNÜN BANKOSU ·</span> : null}
-          {cut(leagueTr(r.competition), 26)}
-          {kind === "sonuc" && r.score ? `  ·  ${r.ok == null ? "Canlı" : "MS"} ${r.score}` : ""}
+      {compact ? null : <div style={{ width: 1.5, height: h * 0.55, background: "rgba(125,255,176,0.2)", display: "flex", flexShrink: 0 }} />}
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
+        {compact ? (
+          <div style={{ display: "flex", flexDirection: "column", fontSize: 26 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.5, lineHeight: 1.15 }}>
+            <div style={{ display: "flex" }}>{cut(r.home, n)}</div>
+            <div style={{ display: "flex" }}>{cut(r.away, n)}</div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", fontSize: 31 * k, fontWeight: 800, color: C.ink, letterSpacing: -0.6 }}>
+            {cut(r.home, n)} – {cut(r.away, n)}
+          </div>
+        )}
+        <div style={{ display: "flex", alignItems: "center", fontSize: 19 * k, fontWeight: 700, color: C.muted, marginTop: 4 * k }}>
+          {top && kind === "tahmin" ? <span style={{ color: C.gold, marginRight: 8 }}>{compact ? "BANKO ·" : "GÜNÜN BANKOSU ·"}</span> : null}
+          {compact && kind === "tahmin" && r.time ? <span style={{ color: C.ink, marginRight: 8 }}>{r.time} ·</span> : null}
+          {cut(leagueTr(r.competition), compact ? (top ? 9 : 14) : 26)}
+          {kind === "sonuc" && r.score ? `  ·  ${r.ok == null ? "Canlı" : compact ? "" : "MS "}${r.score}` : ""}
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
         <div
           style={{
             display: "flex",
-            fontSize: 27 * k,
+            fontSize: 26 * k,
             fontWeight: 800,
             color: top ? "#1a1405" : missed ? C.muted : "#7dffb0",
             background: top ? "linear-gradient(180deg,#f6cb62,#d48f17)" : "rgba(59,184,108,0.14)",
             border: top ? "none" : "1.5px solid rgba(125,255,176,0.4)",
             borderRadius: 12,
-            padding: `${6 * k}px ${16 * k}px`,
+            padding: `${6 * k}px ${14 * k}px`,
           }}
         >
           {r.label}
         </div>
-        <div style={{ display: "flex", fontSize: 20 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(r.confidence)} güven</div>
+        <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(r.confidence)} güven</div>
       </div>
     </div>
   );
@@ -145,20 +153,28 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
   const settled = rows.filter((r) => r.ok != null);
   const hit = settled.filter((r) => r.ok).length;
   const n = rows.length;
-  const gap = n <= 6 ? 16 : 10;
-  // Başlık bloğu: tahmin ~300px, karne ~390px; alt yazı ve kenarlar ~210px
-  const avail = H - 210 - (kind === "tahmin" ? 300 : 390);
-  const rowH = Math.min(128, Math.floor((avail - gap * Math.max(n - 1, 0)) / Math.max(n, 1)));
   const topIdx = kind === "tahmin" && n ? rows.reduce((b, r, i) => (r.confidence > rows[b].confidence ? i : b), 0) : -1;
+
+  // Sağ alan: 5 maça kadar tek sütun, fazlası iki sütun
+  const PAD = 64;
+  const LEFT = 600;
+  const areaW = W - LEFT - PAD;
+  const areaH = H - PAD * 2;
+  const cols = n > 5 ? 2 : 1;
+  const perCol = Math.ceil(n / cols) || 1;
+  const gap = 16;
+  const rowH = Math.min(136, Math.floor((areaH - gap * (perCol - 1)) / perCol));
+  const colW = Math.floor((areaW - gap * (cols - 1)) / cols);
+  const columns = Array.from({ length: cols }, (_, c) => rows.map((r, i) => ({ r, i })).slice(c * perCol, (c + 1) * perCol));
 
   const kicker = (t: string) => (
     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
       <div style={{ width: 40, height: 4, borderRadius: 2, background: C.green, display: "flex" }} />
-      <div style={{ display: "flex", fontSize: 28, fontWeight: 800, color: C.green, letterSpacing: 5 }}>{t}</div>
+      <div style={{ display: "flex", fontSize: 26, fontWeight: 800, color: C.green, letterSpacing: 5 }}>{t}</div>
     </div>
   );
   const datePill = (
-    <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 18, fontSize: 28, fontWeight: 700, color: C.ink, background: "rgba(10,18,13,0.7)", border: "1.5px solid rgba(125,255,176,0.3)", borderRadius: 999, padding: "8px 22px" }}>
+    <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 26, fontSize: 28, fontWeight: 700, color: C.ink, background: "rgba(10,18,13,0.7)", border: "1.5px solid rgba(125,255,176,0.3)", borderRadius: 999, padding: "8px 22px" }}>
       {trDate(date)}
     </div>
   );
@@ -167,21 +183,20 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
     kind === "tahmin" ? (
       <div style={{ display: "flex", flexDirection: "column" }}>
         {kicker("GÜNÜN MAÇLARI")}
-        <div style={{ display: "flex", fontSize: 92, fontWeight: 800, color: C.ink, letterSpacing: -3.5, marginTop: 12, lineHeight: 1 }}>
-          Maç&nbsp;<span style={{ color: C.gold }}>Tahminlerimiz</span>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 800, color: C.ink, letterSpacing: -2.5, marginTop: 14, lineHeight: 1.02 }}>
+          <div style={{ display: "flex" }}>Maç</div>
+          <div style={{ display: "flex", color: C.gold }}>Tahminlerimiz</div>
         </div>
         {datePill}
       </div>
     ) : (
       <div style={{ display: "flex", flexDirection: "column" }}>
         {kicker("GÜNÜN KARNESİ")}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 26, marginTop: 6 }}>
-          <div style={{ display: "flex", fontSize: 150, fontWeight: 800, letterSpacing: -6, lineHeight: 1, color: C.ink }}>
-            <span style={{ color: hit / Math.max(settled.length, 1) >= 0.7 ? C.green : C.gold }}>{hit}</span>/{settled.length}
-          </div>
-          <div style={{ display: "flex", fontSize: 36, fontWeight: 800, color: C.muted, paddingBottom: 18 }}>
-            {settled.length < n ? `${n - settled.length} maç sürüyor` : hit === n ? "hepsi tuttu" : "tuttu"}
-          </div>
+        <div style={{ display: "flex", fontSize: 170, fontWeight: 800, letterSpacing: -7, lineHeight: 1, color: C.ink, marginTop: 10 }}>
+          <span style={{ color: hit / Math.max(settled.length, 1) >= 0.7 ? C.green : C.gold }}>{hit}</span>/{settled.length}
+        </div>
+        <div style={{ display: "flex", fontSize: 36, fontWeight: 800, color: C.muted, marginTop: 4 }}>
+          {settled.length < n ? `${n - settled.length} maç sürüyor` : hit === n ? "Hepsi tuttu" : "Tahmin tuttu"}
         </div>
         {datePill}
       </div>
@@ -189,11 +204,11 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
 
   return new ImageResponse(
     (
-      <div style={{ width: W, height: H, display: "flex", flexDirection: "column", color: C.ink, fontFamily: "Inter", position: "relative", background: C.bg2 }}>
+      <div style={{ width: W, height: H, display: "flex", color: C.ink, fontFamily: "Inter", position: "relative", background: C.bg2 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={bg} width={W} height={H} alt="" style={{ position: "absolute", left: 0, top: 0 }} />
-        <div style={{ display: "flex", flexDirection: "column", width: W, height: H, padding: "52px 60px 40px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", width: W, height: H, padding: PAD }}>
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: LEFT - PAD, flexShrink: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={logo} width={60} height={60} alt="" />
@@ -201,21 +216,26 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
                 Üst&nbsp;<span style={{ color: C.gold }}>Akıl</span>
               </div>
             </div>
-            <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: C.muted }}>@analizustakil</div>
+            {title}
+            <div style={{ display: "flex", flexDirection: "column", fontSize: 22, fontWeight: 700, color: "rgba(238,243,239,0.7)", gap: 6 }}>
+              <div style={{ display: "flex", color: C.ink, fontSize: 26 }}>@analizustakil</div>
+              <div style={{ display: "flex" }}>Sadece %75+ güven</div>
+              <div style={{ display: "flex" }}>Tutan da tutmayan da karnede</div>
+            </div>
           </div>
 
-          <div style={{ display: "flex", marginTop: 54, marginBottom: 34 }}>{title}</div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap, flexGrow: 1, marginBottom: 20, justifyContent: n <= 5 ? "center" : "flex-start" }}>
+          <div style={{ display: "flex", gap, flexGrow: 1, alignItems: "center" }}>
             {n ? (
-              rows.map((r, i) => <Row key={i} r={r} kind={kind} h={rowH} top={i === topIdx} />)
+              columns.map((col, c) => (
+                <div key={c} style={{ display: "flex", flexDirection: "column", gap, width: colW, height: areaH, justifyContent: "center" }}>
+                  {col.map(({ r, i }) => (
+                    <Row key={i} r={r} kind={kind} h={rowH} w={colW} top={i === topIdx} compact={cols > 1} />
+                  ))}
+                </div>
+              ))
             ) : (
-              <div style={{ display: "flex", fontSize: 32, color: C.muted, marginTop: 40 }}>Bu gün için %75 üstü tahmin yok.</div>
+              <div style={{ display: "flex", fontSize: 32, color: C.muted }}>Bu gün için %75 üstü tahmin yok.</div>
             )}
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "center", fontSize: 24, fontWeight: 700, color: "rgba(238,243,239,0.75)" }}>
-            Sadece %75+ güven · Tutan da tutmayan da karnede
           </div>
         </div>
       </div>

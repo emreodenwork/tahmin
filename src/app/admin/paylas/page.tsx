@@ -58,7 +58,7 @@ function Card({ kind, date }: { kind: Kind; date: string }) {
         <button className="chip" onClick={() => setV(v + 1)}>Yenile</button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/api/admin/paylas?${q}&v=${v}`} alt="" style={{ width: "100%", borderRadius: 10, display: "block", background: "#0a0f0c", aspectRatio: "4 / 5" }} />
+      <img src={`/api/admin/paylas?${q}&v=${v}`} alt="" style={{ width: "100%", borderRadius: 10, display: "block", background: "#0a0f0c", aspectRatio: "16 / 9" }} />
       <a className="chip" href={`/api/admin/paylas?${q}&indir=1`} style={{ display: "inline-block", margin: "10px 0" }}>Görseli indir</a>
       <textarea readOnly value={rows ? text || "Bu gün için %75 üstü tahmin yok." : "Hazırlanıyor…"} rows={10} style={{ width: "100%", font: "inherit", fontSize: 14, padding: 10, borderRadius: 10, border: "1px solid var(--line)", background: "var(--input)", color: "var(--ink)" }} />
       <button className="chip" disabled={!text} onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
@@ -75,7 +75,7 @@ export default function Paylas() {
       <h1 style={{ margin: "20px 0 4px" }}>Paylaş</h1>
       <p style={{ color: "var(--muted)", margin: "0 0 14px" }}>Sabah tahmin görselini, gece sonuç görselini at. Metin hazır, istersen değiştir.</p>
       <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="chip" style={{ marginBottom: 14 }} />
-      <div className="two">
+      <div style={{ display: "grid", gap: 14 }}>
         <Card kind="tahmin" date={date} />
         <Card kind="sonuc" date={date} />
       </div>
