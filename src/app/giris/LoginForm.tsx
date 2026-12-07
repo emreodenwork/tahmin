@@ -38,8 +38,8 @@ export default function LoginForm({ reason }: { reason?: string }) {
       <form className="login-card" onSubmit={submit}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.svg" alt="" width={56} height={56} className="login-logo" />
-        <h1>Üst Akıl</h1>
-        <p className="login-sub">Üyelere özel günün en güvenli maç önerileri</p>
+        <h1>Hoş geldiniz</h1>
+        <p className="login-sub">Günün tahminlerini, canlı tahminleri ve karnemizi görebilmek için lütfen üye girişi yapınız.</p>
         <label>
           Kullanıcı adı
           <input autoComplete="username" autoCapitalize="none" spellCheck={false} value={u} onChange={(e) => setU(e.target.value)} required />
@@ -50,7 +50,12 @@ export default function LoginForm({ reason }: { reason?: string }) {
         </label>
         {err && <div className="login-err">{err}</div>}
         <button type="submit" disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</button>
-        <p className="login-foot">Üye değil misin? Aylık üyelik için bize yaz.</p>
+        <div className="login-foot">
+          Henüz üye değil misiniz?
+          <a href="https://x.com/analizustakil" target="_blank" rel="noopener noreferrer">
+            Üyelik için X (Twitter) üzerinden DM: <b>@analizustakil</b>
+          </a>
+        </div>
       </form>
     </div>
   );
