@@ -15,18 +15,6 @@ function Verdict({ id, p }: { id: string; p: HighlightPick }) {
   return <span className={`hit-res ${o ? "ok" : "no"}`}>{o ? "✓ Tuttu" : "✗ Tutmadı"}</span>;
 }
 
-function OddsBadge({ odds, conf, bookmaker }: { odds: number; conf: number; bookmaker: string }) {
-  // Oranın ima ettiği olasılık ve modelin güveniyle beklenen değer
-  const implied = Math.round(100 / odds);
-  const value = Math.round(((conf / 100) * odds - 1) * 100);
-  return (
-    <span className="odds" title={`${bookmaker} oranı. Oranın ima ettiği olasılık %${implied}, modelin güveni %${conf}.`}>
-      Oran <b>{odds.toFixed(2)}</b>
-      <span className={value > 0 ? "val pos" : "val neg"}>{value > 0 ? `Değer +%${value}` : `Değer %${value}`}</span>
-    </span>
-  );
-}
-
 export default function PickCard({ p, rank, featured, bank }: { p: HighlightPick; rank: number; featured?: boolean; bank?: number }) {
   const [open, setOpen] = useState(false);
   const m = p.match;
@@ -65,13 +53,6 @@ export default function PickCard({ p, rank, featured, bank }: { p: HighlightPick
         <span className="rec-label">Öneri</span>
         <span className="rchip big">{p.rec.label}</span>
         <Verdict id={p.rec.id} p={p} />
-        {p.odds?.rec ? (
-          <OddsBadge odds={p.odds.rec} conf={conf} bookmaker={p.odds.bookmaker} />
-        ) : p.odds?.line && p.odds.overLine ? (
-          <span className="odds" title={`${p.odds.bookmaker} ana çizgisi`}>
-            Piyasa {p.odds.line} Üst <b>{p.odds.overLine.toFixed(2)}</b>
-          </span>
-        ) : null}
       </div>
       {bank != null && m.status === "SCHEDULED" && (() => {
         const plan = stakePlan(conf, p.odds?.rec, bank);
