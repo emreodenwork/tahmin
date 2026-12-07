@@ -206,7 +206,7 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
 
           <div style={{ display: "flex", marginTop: 54, marginBottom: 34 }}>{title}</div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap, flexGrow: 1, marginBottom: 20 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap, flexGrow: 1, marginBottom: 20, justifyContent: n <= 5 ? "center" : "flex-start" }}>
             {n ? (
               rows.map((r, i) => <Row key={i} r={r} kind={kind} h={rowH} top={i === topIdx} />)
             ) : (
