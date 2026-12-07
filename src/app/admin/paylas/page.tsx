@@ -14,12 +14,12 @@ function tweet(kind: Kind, date: string, rows: Row[]) {
   if (kind === "tahmin") {
     const top = [...rows].sort((a, b) => b.confidence - a.confidence)[0];
     return [
-      `📊 ${trDay(date)} tahminleri | ${trDate(date)}`,
+      `⚽ ${trDate(date)} ${trDay(date)} maç tahminlerimiz`,
       ``,
       `${rows.length} maç, hepsi %75 üzeri güven.`,
-      `Günün en güçlüsü: ${top.home} – ${top.away} ${top.label} (%${Math.round(top.confidence)})`,
+      `🔒 Günün bankosu: ${top.home} – ${top.away} ${top.label} (%${Math.round(top.confidence)})`,
       ``,
-      `Sonuçlar bu gece burada, tutan da tutmayan da. Sizce hangisi en sağlam? 👇`,
+      `Gece karneyi paylaşacağız, tutan da tutmayan da. Sizce en sağlamı hangisi? 👇`,
       ``,
       `#maçtahmini #futbol`,
     ].join("\n");
@@ -27,7 +27,7 @@ function tweet(kind: Kind, date: string, rows: Row[]) {
   const done = rows.filter((r) => r.ok != null);
   const hit = done.filter((r) => r.ok).length;
   const lines = rows.map((r) => `${r.ok === true ? "✅" : r.ok === false ? "❌" : "⏳"} ${r.home} – ${r.away} ${r.label}${r.score ? ` (${r.score})` : ""}`);
-  const head = hit === rows.length ? `${trDay(date)} ${hit}/${done.length} 🔥 Hepsi tuttu.` : `${trDay(date)} karnesi: ${hit}/${done.length} ✅`;
+  const head = hit === rows.length ? `${trDay(date)} ${hit}/${done.length} 🔥 Hepsi tuttu.` : `${trDate(date)} karnesi: ${hit}/${done.length} ✅`;
   return [head, ``, ...lines.slice(0, 5), rows.length > 5 ? `…ve ${rows.length - 5} maç daha görselde.` : "", ``, `Tutan da tutmayan da karnede. #maçtahmini`]
     .filter((x, i, a) => !(x === "" && a[i - 1] === ""))
     .join("\n");
@@ -54,7 +54,7 @@ function Card({ kind, date }: { kind: Kind; date: string }) {
   return (
     <div className="league" style={{ padding: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <b>{kind === "tahmin" ? "Günün tahminleri" : "Günün sonucu"}</b>
+        <b>{kind === "tahmin" ? "Günün maçları" : "Günün karnesi"}</b>
         <button className="chip" onClick={() => setV(v + 1)}>Yenile</button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
