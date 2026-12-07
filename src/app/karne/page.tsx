@@ -6,7 +6,6 @@ import { tz } from "@/lib/useDay";
 
 const dayTitle = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
 const time = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-const one = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function Result({ r }: { r: KarneRow }) {
   if (r.ok === true) return <span className="kbadge ok"><i>✓</i>Tuttu</span>;
@@ -38,9 +37,6 @@ export default function Karne() {
   const miss = done.length - hit;
   const wait = rows.length - done.length;
   const acc = done.length ? (hit / done.length) * 100 : 0;
-  const withOdds = done.filter((r) => r.odds);
-  const avgOdds = withOdds.length ? withOdds.reduce((t, r) => t + r.odds!, 0) / withOdds.length : null;
-  const units = withOdds.reduce((t, r) => t + (r.ok ? r.odds! - 1 : -1), 0);
 
   const played = rows.filter((r) => r.played);
   const playedDone = played.filter((r) => r.ok != null).length;
@@ -52,7 +48,7 @@ export default function Karne() {
       <header className="kt-head">
         <h1>Önerilen <span>maçlar</span> karnesi</h1>
         <p>
-          Her gün verdiğim önerilen maçlar ve sonuçları · yeşil satırlar kasada oynadıkların
+          Her gün verdiğim önerilen maçlar ve sonuçları{played.length > 0 && " · yeşil satırlar kasada oynadıkların"}
           {k.calibrated ? <> · <span className="kt-cal">Model {k.calibrated} sonuçla kalibre edildi</span></> : null}
         </p>
       </header>
@@ -80,12 +76,6 @@ export default function Karne() {
             {played.length > 0 && (
               <div className="pl"><span>Oynadığın</span><b>{playedDone ? `${playedHit} / ${playedDone}` : `${played.length} maç`}</b></div>
             )}
-            {avgOdds != null && (
-              <>
-                <div><span>Ort. oran</span><b>{avgOdds.toFixed(2)}</b></div>
-                <div><span>Getiri</span><b className={units >= 0 ? "g" : "r"}>{units >= 0 ? "+" : "−"}%{one(Math.abs((units / withOdds.length) * 100))}</b></div>
-              </>
-            )}
           </div>
         </div>
       </section>
@@ -101,7 +91,7 @@ export default function Karne() {
             </h2>
             <div className="kt-table" role="table">
               <div className="kt-tr kt-th" role="row">
-                <span>#</span><span>Saat</span><span>Maç</span><span>Seçim</span><span>Oran</span><span>Güven</span><span>Skor</span><span>Sonuç</span>
+                <span>#</span><span>Saat</span><span>Maç</span><span>Seçim</span><span>Güven</span><span>Skor</span><span>Sonuç</span>
               </div>
               {list.map((r, i) => (
                 <div key={r.home + r.utcDate} className={`kt-tr${r.played ? " played" : ""}`} role="row">
@@ -112,7 +102,6 @@ export default function Karne() {
                     <small>{r.competition}{r.played && <em className="kt-played">Oynandı</em>}</small>
                   </span>
                   <span className="kt-pick">{r.label}</span>
-                  <span className="kt-odds">{r.odds ? `${r.oddsEst ? "≈" : ""}${r.odds.toFixed(2)}` : "–"}</span>
                   <span className="kt-conf">%{r.confidence}</span>
                   <span className="kt-score">{r.score ?? "–"}</span>
                   <span className="kt-res"><Result r={r} /></span>

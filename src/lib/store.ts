@@ -14,7 +14,7 @@ const TOKEN = () => env("KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN");
 
 export const storeEnabled = () => !!(URL_() && TOKEN());
 
-async function cmd<T>(args: (string | number)[]): Promise<T | null> {
+export async function cmd<T>(args: (string | number)[]): Promise<T | null> {
   const res = await fetch(URL_()!, {
     method: "POST",
     headers: { Authorization: `Bearer ${TOKEN()}`, "Content-Type": "application/json" },
