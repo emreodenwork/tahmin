@@ -147,7 +147,121 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
   );
 }
 
+// Karne: tahmin görselinden farklı, sonuç odaklı görünüm (halka, skor kutuları, altın vurgu)
+async function renderKarne(date: string, rows: ShareRow[]) {
+  const { fonts, logo, bg } = await loadAssets();
+  const settled = rows.filter((r) => r.ok != null);
+  const hit = settled.filter((r) => r.ok).length;
+  const n = rows.length;
+  const pct = settled.length ? hit / settled.length : 0;
+  const good = pct >= 0.7;
+  const ring = good ? C.green : C.gold;
+  const PAD = 64;
+  const LEFT = 560;
+  const cols = n > 6 ? 2 : 1;
+  const perCol = Math.ceil(n / cols) || 1;
+  const areaW = W - LEFT - PAD;
+  const colGap = 40;
+  const colW = Math.floor((areaW - colGap * (cols - 1)) / cols);
+  const headH = 44;
+  const rowH = Math.min(124, Math.floor((H - PAD * 2 - headH - 20) / perCol));
+  const k = Math.min(1, rowH / 110) * (cols > 1 ? 0.86 : 1);
+  const R = 150;
+  const circ = 2 * Math.PI * R;
+  const columns = Array.from({ length: cols }, (_, c) => rows.slice(c * perCol, (c + 1) * perCol));
+  const head = (
+    <div style={{ display: "flex", alignItems: "center", height: headH, fontSize: 17, fontWeight: 800, letterSpacing: 3, color: "rgba(238,243,239,0.5)", borderBottom: "2px solid rgba(240,185,63,0.5)" }}>
+      <div style={{ display: "flex", flexGrow: 1 }}>MAÇ</div>
+      <div style={{ display: "flex", width: 176 * k, justifyContent: "flex-end" }}>SKOR</div>
+    </div>
+  );
+  return new ImageResponse(
+    (
+      <div style={{ width: W, height: H, display: "flex", color: C.ink, fontFamily: "Inter", position: "relative", background: C.bg2 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={bg} width={W} height={H} alt="" style={{ position: "absolute", left: 0, top: 0 }} />
+        <div style={{ position: "absolute", left: -200, top: 100, width: 1000, height: 800, display: "flex", backgroundImage: `radial-gradient(circle at 50% 50%, ${good ? "rgba(59,184,108,0.28)" : "rgba(230,173,53,0.25)"} 0%, rgba(0,0,0,0) 60%)` }} />
+        <div style={{ position: "absolute", left: 0, top: 0, width: 8, height: H, display: "flex", backgroundImage: "linear-gradient(180deg,#f6cb62,#d48f17)" }} />
+        <div style={{ display: "flex", width: W, height: H, padding: PAD }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", width: LEFT - PAD, flexShrink: 0, paddingRight: 40 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14, alignSelf: "flex-start" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logo} width={60} height={60} alt="" />
+              <div style={{ display: "flex", fontSize: 38, fontWeight: 800, letterSpacing: -1 }}>
+                Üst&nbsp;<span style={{ color: C.gold }}>Akıl</span>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ display: "flex", fontSize: 26, fontWeight: 800, color: C.gold, letterSpacing: 6, marginBottom: 22 }}>GÜNÜN KARNESİ</div>
+              <div style={{ display: "flex", position: "relative", width: 2 * R + 40, height: 2 * R + 40, alignItems: "center", justifyContent: "center" }}>
+                <svg width={2 * R + 40} height={2 * R + 40} viewBox={`0 0 ${2 * R + 40} ${2 * R + 40}`} style={{ position: "absolute", left: 0, top: 0 }}>
+                  <circle cx={R + 20} cy={R + 20} r={R} fill="rgba(10,18,13,0.75)" stroke="rgba(255,255,255,0.09)" strokeWidth="18" />
+                  <circle cx={R + 20} cy={R + 20} r={R} fill="none" stroke={ring} strokeWidth="18" strokeLinecap="round" strokeDasharray={`${circ * Math.max(pct, 0.001)} ${circ}`} transform={`rotate(-90 ${R + 20} ${R + 20})`} />
+                </svg>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                  <div style={{ display: "flex", fontSize: 118, fontWeight: 800, letterSpacing: -5, lineHeight: 1 }}>
+                    <span style={{ color: ring }}>{hit}</span>/{settled.length}
+                  </div>
+                  <div style={{ display: "flex", fontSize: 26, fontWeight: 800, color: C.muted, marginTop: 8, letterSpacing: 2 }}>
+                    {settled.length < n ? `${n - settled.length} MAÇ SÜRÜYOR` : hit === n ? "HEPSİ TUTTU" : "TUTTU"}
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: "flex", marginTop: 26, fontSize: 28, fontWeight: 700, color: C.ink }}>{trDate(date)}</div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 21, fontWeight: 700, color: "rgba(238,243,239,0.7)", gap: 4 }}>
+              <div style={{ display: "flex", color: C.ink, fontSize: 26 }}>@analizustakil</div>
+              <div style={{ display: "flex" }}>Tutan da tutmayan da karnede</div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: colGap, flexGrow: 1, alignItems: "center", paddingLeft: 40, borderLeft: "1.5px solid rgba(240,185,63,0.25)" }}>
+            {columns.map((col, c) => (
+              <div key={c} style={{ display: "flex", flexDirection: "column", width: colW - (c === 0 ? 40 : 0) }}>
+                {head}
+                {col.map((r, i) => {
+                  const missed = r.ok === false;
+                  return (
+                    <div key={i} style={{ display: "flex", alignItems: "center", height: rowH, borderBottom: "1px solid rgba(255,255,255,0.09)", opacity: missed ? 0.75 : 1 }}>
+                      <div style={{ display: "flex", flexDirection: "column", width: colW - (c === 0 ? 40 : 0) - 176 * k, flexShrink: 0, overflow: "hidden" }}>
+                        {cols > 1 ? (
+                          <div style={{ display: "flex", flexDirection: "column", fontSize: 27 * k, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.12 }}>
+                            <div style={{ display: "flex" }}>{cut(r.home, 15)}</div>
+                            <div style={{ display: "flex" }}>{cut(r.away, 15)}</div>
+                          </div>
+                        ) : (
+                          <div style={{ display: "flex", fontSize: 30 * k, fontWeight: 800, letterSpacing: -0.6 }}>
+                            {cut(r.home, 18)} – {cut(r.away, 18)}
+                          </div>
+                        )}
+                        <div style={{ display: "flex", alignItems: "center", marginTop: 6 * k, fontSize: 19 * k, fontWeight: 700, color: C.muted }}>
+                          <span style={{ color: missed ? C.muted : C.gold, marginRight: 10, fontWeight: 800 }}>{r.label}</span>
+                          {cols > 1 ? `%${Math.round(r.confidence)}` : `${cut(leagueTr(r.competition), 22)} · %${Math.round(r.confidence)} güven`}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", width: 112 * k, justifyContent: "center", flexShrink: 0 }}>
+                        <div style={{ display: "flex", fontSize: 30 * k, fontWeight: 800, color: C.ink, background: "rgba(255,255,255,0.07)", border: "1.5px solid rgba(255,255,255,0.14)", borderRadius: 12, padding: `${6 * k}px ${14 * k}px` }}>
+                          {r.score ? r.score.replace("-", " - ") : "–"}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", width: 64 * k, justifyContent: "flex-end", flexShrink: 0 }}>
+                        <Mark ok={r.ok} size={52 * k} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    ),
+    { width: W, height: H, fonts },
+  );
+}
+
 export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[]) {
+  if (kind === "sonuc") return renderKarne(date, rows);
   const { fonts, logo, bg } = await loadAssets();
   const settled = rows.filter((r) => r.ok != null);
   const hit = settled.filter((r) => r.ok).length;
