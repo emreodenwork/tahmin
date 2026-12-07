@@ -147,6 +147,44 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
   );
 }
 
+// Bültende üyelere saklanan maç: takım adları gizli, sadece saat ve güven görünür
+function Locked({ r, h, w, compact }: { r: ShareRow; h: number; w: number; compact: boolean }) {
+  const k = compact ? Math.min(0.92, h / 120) : Math.min(1.15, h / 110);
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        height: h,
+        width: w,
+        gap: 18 * k,
+        padding: `0 ${24 * k}px`,
+        borderRadius: 22,
+        background: "linear-gradient(90deg, rgba(64,48,12,0.92), rgba(14,22,16,0.94))",
+        border: "2px dashed rgba(240,185,63,0.8)",
+        boxShadow: "0 0 40px rgba(230,173,53,0.28)",
+      }}
+    >
+      <div style={{ width: 54 * k, height: 54 * k, borderRadius: 14, background: "linear-gradient(180deg,#f6cb62,#d48f17)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <svg width={28 * k} height={28 * k} viewBox="0 0 24 24" fill="none" stroke="#1a1405" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+          <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+        </svg>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
+        <div style={{ display: "flex", fontSize: (compact ? 26 : 31) * k, fontWeight: 800, color: C.gold, letterSpacing: -0.5 }}>Üyelere özel maç</div>
+        <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.muted, marginTop: 4 * k }}>
+          {r.time ? `${r.time} · ` : ""}Günün bankosu{compact ? "" : " · Tamamı için DM"}
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
+        <div style={{ display: "flex", fontSize: 26 * k, fontWeight: 800, color: "rgba(246,203,98,0.85)", letterSpacing: 4 }}>• • •</div>
+        <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(r.confidence)} güven</div>
+      </div>
+    </div>
+  );
+}
+
 // Karne: tahmin görselinden farklı, sonuç odaklı görünüm (halka, skor kutuları, altın vurgu)
 async function renderKarne(date: string, rows: ShareRow[]) {
   const { fonts, logo, bg } = await loadAssets();
@@ -260,7 +298,7 @@ async function renderKarne(date: string, rows: ShareRow[]) {
   );
 }
 
-export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[]) {
+export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[], opts: { locked?: boolean } = {}) {
   if (kind === "sonuc") return renderKarne(date, rows);
   const { fonts, logo, bg } = await loadAssets();
   const settled = rows.filter((r) => r.ok != null);
@@ -295,7 +333,7 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
   const title =
     kind === "tahmin" ? (
       <div style={{ display: "flex", flexDirection: "column" }}>
-        {kicker("GÜNÜN MAÇLARI")}
+        {kicker(opts.locked ? "AKŞAM BÜLTENİ" : "GÜNÜN MAÇLARI")}
         <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 800, color: C.ink, letterSpacing: -2.5, marginTop: 14, lineHeight: 1.02 }}>
           <div style={{ display: "flex" }}>Maç</div>
           <div style={{ display: "flex", color: C.gold }}>Tahminlerimiz</div>
@@ -333,7 +371,11 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
             <div style={{ display: "flex", flexDirection: "column", fontSize: 22, fontWeight: 700, color: "rgba(238,243,239,0.7)", gap: 6 }}>
               <div style={{ display: "flex", color: C.ink, fontSize: 26 }}>@analizustakil</div>
               <div style={{ display: "flex" }}>Sadece %75+ güven</div>
-              <div style={{ display: "flex" }}>Tutan da tutmayan da karnede</div>
+              {opts.locked ? (
+                <div style={{ display: "flex", color: C.gold }}>Tamamı için üyelik: DM</div>
+              ) : (
+                <div style={{ display: "flex" }}>Tutan da tutmayan da karnede</div>
+              )}
             </div>
           </div>
 
@@ -342,7 +384,11 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
               columns.map((col, c) => (
                 <div key={c} style={{ display: "flex", flexDirection: "column", gap, width: colW, height: areaH, justifyContent: "center" }}>
                   {col.map(({ r, i }) => (
-                    <Row key={i} r={r} kind={kind} h={rowH} w={colW} top={i === topIdx} compact={cols > 1} />
+                    opts.locked && i === topIdx ? (
+                      <Locked key={i} r={r} h={rowH} w={colW} compact={cols > 1} />
+                    ) : (
+                      <Row key={i} r={r} kind={kind} h={rowH} w={colW} top={!opts.locked && i === topIdx} compact={cols > 1} />
+                    )
                   ))}
                 </div>
               ))
