@@ -83,7 +83,7 @@ function Mark({ ok, size }: { ok: boolean | null | undefined; size: number }) {
   );
 }
 
-function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h: number; w: number; top: boolean; compact: boolean }) {
+function Row({ r, kind, h, w, top, compact, frozen }: { r: ShareRow; kind: ShareKind; h: number; w: number; top: boolean; compact: boolean; frozen?: boolean }) {
   const k = compact ? Math.min(0.92, h / 120) : Math.min(1.15, h / 110);
   const missed = kind === "sonuc" && r.ok === false;
   const n = compact ? (kind === "sonuc" ? 13 : 15) : 20;
@@ -125,6 +125,9 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
           {kind === "sonuc" && r.score ? `  ·  ${r.ok == null ? "Canlı" : compact ? "" : "MS "}${r.score}` : ""}
         </div>
       </div>
+      {frozen ? (
+        <Frost k={k} confidence={r.confidence} />
+      ) : (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
         <div
           style={{
@@ -142,7 +145,39 @@ function Row({ r, kind, h, w, top, compact }: { r: ShareRow; kind: ShareKind; h:
         </div>
         <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(r.confidence)} güven</div>
       </div>
+      )}
       {kind === "sonuc" ? <Mark ok={r.ok} size={(compact ? 46 : 58) * k} /> : null}
+    </div>
+  );
+}
+
+// Buzlu tahmin: gerçek tahmin görsele hiç yazılmaz, yerine bulanık sahte yazı + kilit
+function Frost({ k, confidence }: { k: number; confidence: number }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          position: "relative",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 150 * k,
+          height: 44 * k,
+          borderRadius: 12,
+          background: "rgba(200,235,215,0.16)",
+          border: "1.5px solid rgba(220,255,235,0.35)",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ display: "flex", fontSize: 26 * k, fontWeight: 800, color: "#bfffd8", filter: `blur(${7 * k}px)` }}>?.? ÜST</div>
+        <div style={{ display: "flex", position: "absolute", left: 0, top: 0, width: 150 * k, height: 44 * k, alignItems: "center", justifyContent: "center" }}>
+          <svg width={22 * k} height={22 * k} viewBox="0 0 24 24" fill="none" stroke="#f6cb62" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+            <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+          </svg>
+        </div>
+      </div>
+      <div style={{ display: "flex", fontSize: 19 * k, fontWeight: 700, color: C.gold, marginTop: 6 * k }}>%{Math.round(confidence)} güven</div>
     </div>
   );
 }
@@ -298,7 +333,7 @@ async function renderKarne(date: string, rows: ShareRow[]) {
   );
 }
 
-export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[], opts: { locked?: boolean } = {}) {
+export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[], opts: { locked?: boolean; frozen?: boolean } = {}) {
   if (kind === "sonuc") return renderKarne(date, rows);
   const { fonts, logo, bg } = await loadAssets();
   const settled = rows.filter((r) => r.ok != null);
@@ -333,7 +368,7 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
   const title =
     kind === "tahmin" ? (
       <div style={{ display: "flex", flexDirection: "column" }}>
-        {kicker(opts.locked ? "AKŞAM BÜLTENİ" : "GÜNÜN MAÇLARI")}
+        {kicker(opts.frozen ? "BUGÜNÜN MAÇLARI" : opts.locked ? "AKŞAM BÜLTENİ" : "GÜNÜN MAÇLARI")}
         <div style={{ display: "flex", flexDirection: "column", fontSize: 76, fontWeight: 800, color: C.ink, letterSpacing: -2.5, marginTop: 14, lineHeight: 1.02 }}>
           <div style={{ display: "flex" }}>Maç</div>
           <div style={{ display: "flex", color: C.gold }}>Tahminlerimiz</div>
@@ -371,7 +406,9 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
             <div style={{ display: "flex", flexDirection: "column", fontSize: 22, fontWeight: 700, color: "rgba(238,243,239,0.7)", gap: 6 }}>
               <div style={{ display: "flex", color: C.ink, fontSize: 26 }}>@analizustakil</div>
               <div style={{ display: "flex" }}>Sadece %75+ güven</div>
-              {opts.locked ? (
+              {opts.frozen ? (
+                <div style={{ display: "flex", color: C.gold }}>Tahminleri görmek için üye ol: DM</div>
+              ) : opts.locked ? (
                 <div style={{ display: "flex", color: C.gold }}>Tamamı için üyelik: DM</div>
               ) : (
                 <div style={{ display: "flex" }}>Tutan da tutmayan da karnede</div>
@@ -384,10 +421,10 @@ export async function renderShare(kind: ShareKind, date: string, rows: ShareRow[
               columns.map((col, c) => (
                 <div key={c} style={{ display: "flex", flexDirection: "column", gap, width: colW, height: areaH, justifyContent: "center" }}>
                   {col.map(({ r, i }) => (
-                    opts.locked && i === topIdx ? (
+                    opts.locked && !opts.frozen && i === topIdx ? (
                       <Locked key={i} r={r} h={rowH} w={colW} compact={cols > 1} />
                     ) : (
-                      <Row key={i} r={r} kind={kind} h={rowH} w={colW} top={!opts.locked && i === topIdx} compact={cols > 1} />
+                      <Row key={i} r={r} kind={kind} h={rowH} w={colW} top={!opts.locked && !opts.frozen && i === topIdx} compact={cols > 1} frozen={opts.frozen} />
                     )
                   ))}
                 </div>

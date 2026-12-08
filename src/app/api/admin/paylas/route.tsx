@@ -45,8 +45,8 @@ export async function GET(req: NextRequest) {
   }
 
   if (sp.get("json")) return NextResponse.json({ date, kind, rows }, { headers: { "Cache-Control": "no-store" } });
-  const img = await renderShare(kind, date, rows, { locked: kind === "tahmin" && !!sp.get("kilit") });
+  const img = await renderShare(kind, date, rows, { locked: kind === "tahmin" && !!sp.get("kilit"), frozen: kind === "tahmin" && !!sp.get("buz") });
   img.headers.set("Cache-Control", "no-store");
-  if (sp.get("indir")) img.headers.set("Content-Disposition", `attachment; filename="ustakil-${sp.get("kilit") ? "bulten" : kind}-${date}.png"`);
+  if (sp.get("indir")) img.headers.set("Content-Disposition", `attachment; filename="ustakil-${sp.get("buz") ? "buzlu" : sp.get("kilit") ? "bulten" : kind}-${date}.png"`);
   return img;
 }
