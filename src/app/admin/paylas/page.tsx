@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Row = { time?: string; home: string; away: string; label: string; confidence: number; score?: string; ok?: boolean | null };
-type Kind = "tahmin" | "sonuc" | "bulten";
+type Kind = "tahmin" | "sonuc" | "bulten" | "buzlu";
 
 const istDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
 const trDate = (d: string) => new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
@@ -11,6 +11,20 @@ const trDay = (d: string) => new Intl.DateTimeFormat("tr-TR", { weekday: "long",
 
 function tweet(kind: Kind, date: string, rows: Row[]) {
   if (!rows.length) return "";
+  if (kind === "buzlu") {
+    const best = Math.round(Math.max(...rows.map((r) => r.confidence)));
+    return [
+      `⚽ Bugünün maçları belli | ${trDate(date)} ${trDay(date)}`,
+      ``,
+      `${rows.length} maç seçtik, hepsi %75 üzeri güven. En yükseği %${best} 🔥`,
+      `Maçlar görselde, tahminler buzlu 🧊`,
+      ``,
+      `🔒 Tahminleri görmek için üye ol: DM 📩`,
+      `Gece karneyi paylaşacağız, tutan da tutmayan da.`,
+      ``,
+      `#maçtahmini #futbol`,
+    ].join("\n");
+  }
   if (kind === "bulten") {
     const top = [...rows].sort((a, b) => b.confidence - a.confidence)[0];
     return [
@@ -50,7 +64,7 @@ function tweet(kind: Kind, date: string, rows: Row[]) {
 function Card({ kind, date }: { kind: Kind; date: string }) {
   const [v, setV] = useState(0);
   const [copied, setCopied] = useState(false);
-  const q = `tur=${kind === "bulten" ? "tahmin&kilit=1" : kind}&date=${date}`;
+  const q = `tur=${kind === "bulten" ? "tahmin&kilit=1" : kind === "buzlu" ? "tahmin&buz=1" : kind}&date=${date}`;
   const key = `${q}&v=${v}`;
   const [got, setGot] = useState<{ key: string; rows: Row[] } | null>(null);
   const rows = got?.key === key ? got.rows : null;
@@ -68,7 +82,7 @@ function Card({ kind, date }: { kind: Kind; date: string }) {
   return (
     <div className="league" style={{ padding: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <b>{kind === "tahmin" ? "Günün maçları" : kind === "bulten" ? "Akşam bülteni (banko kilitli)" : "Günün karnesi"}</b>
+        <b>{kind === "tahmin" ? "Günün maçları" : kind === "bulten" ? "Akşam bülteni (banko kilitli)" : kind === "buzlu" ? "Buzlu maçlar (tahminler üyelere)" : "Günün karnesi"}</b>
         <button className="chip" onClick={() => setV(v + 1)}>Yenile</button>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -91,6 +105,7 @@ export default function Paylas() {
       <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="chip" style={{ marginBottom: 14 }} />
       <div style={{ display: "grid", gap: 14 }}>
         <Card kind="tahmin" date={date} />
+        <Card kind="buzlu" date={date} />
         <Card kind="bulten" date={date} />
         <Card kind="sonuc" date={date} />
       </div>
