@@ -237,7 +237,7 @@ async function renderKarne(date: string, rows: ShareRow[]) {
                   <circle cx={R + 20} cy={R + 20} r={R} fill="none" stroke={ring} strokeWidth="18" strokeLinecap="round" strokeDasharray={`${circ * Math.max(pct, 0.001)} ${circ}`} transform={`rotate(-90 ${R + 20} ${R + 20})`} />
                 </svg>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <div style={{ display: "flex", fontSize: 118, fontWeight: 800, letterSpacing: -5, lineHeight: 1 }}>
+                  <div style={{ display: "flex", fontSize: `${hit}/${settled.length}`.length > 3 ? 92 : 118, fontWeight: 800, letterSpacing: -4, lineHeight: 1 }}>
                     <span style={{ color: ring }}>{hit}</span>/{settled.length}
                   </div>
                   <div style={{ display: "flex", fontSize: 26, fontWeight: 800, color: C.muted, marginTop: 8, letterSpacing: 2 }}>
