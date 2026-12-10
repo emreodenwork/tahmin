@@ -219,12 +219,30 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     if (useStored) {
       let dirty = false;
       const sorted = [...stored].filter((x) => x.confidence >= MIN_PICK).sort((a, b) => b.confidence - a.confidence);
+      const norm = (x: string) => x.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[^a-z0-9]/g, "");
+      const same = (a: string, b: string) => {
+        const x = norm(a), y = norm(b);
+        return !!x && !!y && (x.startsWith(y.slice(0, 5)) || y.startsWith(x.slice(0, 5)));
+      };
+      // Önce kimlikle; olmazsa aynı saatte aynı takımlarla (maç başka kaynaktan gelmiş olabilir)
+      const findMatch = (sp: (typeof sorted)[number]) =>
+        ms.find((x) => x.id === sp.matchId) ??
+        ms.find((x) => Math.abs(Date.parse(x.utcDate) - Date.parse(sp.utcDate)) < 3 * 3600_000 && (same(x.home, sp.home) || same(x.away, sp.away)));
+      // Listede sonucu bulunamayanları (eski gün, kupa maçı, İY skoru eksik) kaynağından paralel sor
+      const details = new Map<string, Match | undefined>();
+      await Promise.all(
+        sorted
+          .filter((sp) => sp.ok == null && Date.parse(sp.utcDate) < Date.now() - 100 * 60_000)
+          .filter((sp) => {
+            const m = findMatch(sp);
+            return !m || ruleOutcome(sp.market, m) == null;
+          })
+          .map(async (sp) => details.set(sp.matchId, (await getMatchDetail(sp.matchId).catch(() => null))?.match ?? undefined)),
+      );
       for (const sp of sorted) {
-        let m = ms.find((x) => x.id === sp.matchId);
-        // Günün listesinde yoksa (eski gün, kupa maçı) maçın kendisini kaynağından sor
-        if (!m && sp.ok == null && Date.parse(sp.utcDate) < Date.now()) {
-          m = (await getMatchDetail(sp.matchId).catch(() => null))?.match ?? undefined;
-        }
+        let m = findMatch(sp);
+        const dm = details.get(sp.matchId);
+        if (dm && (!m || (ruleOutcome(sp.market, m) == null && ruleOutcome(sp.market, dm) != null))) m = dm;
         let ok: boolean | null = m ? ruleOutcome(sp.market, m) : null;
         if (ok != null && m) {
           const score = `${m.homeScore}-${m.awayScore}`;

@@ -39,7 +39,12 @@ interface EspnEvent {
   date: string;
   competitions: {
     status: { type: { name: string; state: string } };
-    competitors: { homeAway: "home" | "away"; score?: string; team: { id: string; displayName: string; logo?: string } }[];
+    competitors: {
+      homeAway: "home" | "away";
+      score?: string;
+      team: { id: string; displayName: string; logo?: string };
+      linescores?: { value?: number; displayValue?: string }[];
+    }[];
     odds?: { overUnder?: number; provider?: { name?: string }; total?: { over?: { close?: { odds?: string } }; under?: { close?: { odds?: string } } } }[];
   }[];
 }
@@ -86,6 +91,13 @@ function toMatch(lg: string, comp: string, e: EspnEvent): Match | null {
     });
   }
   const sc = (x?: string) => (st === "SCHEDULED" || st === "POSTPONED" || x == null || x === "" ? null : Number(x));
+  // İlk yarı skoru: periyot skorlarının ilki (biten maçlarda İY önerileri bununla işlenir)
+  const ht = (x: typeof h) => {
+    if (st !== "FINISHED" || !x.linescores?.length) return null;
+    const v = x.linescores[0].value ?? Number(x.linescores[0].displayValue);
+    return v != null && isFinite(v) ? v : null;
+  };
+  const htHome = ht(h), htAway = ht(a);
   return {
     id,
     source: "ESPN",
@@ -102,6 +114,7 @@ function toMatch(lg: string, comp: string, e: EspnEvent): Match | null {
     awayLogo: a.team.logo,
     homeScore: sc(h.score),
     awayScore: sc(a.score),
+    ...(htHome != null && htAway != null ? { htHome, htAway } : {}),
   };
 }
 
