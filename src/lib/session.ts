@@ -63,3 +63,13 @@ export function safeEqual(a: string, b: string) {
   const y = createHash("sha256").update(b).digest();
   return timingSafeEqual(x, y);
 }
+
+/** Claude'un okuma anahtarı: CLAUDE_READ_KEY tanımlıysa ve istek "x-okuma-anahtari" başlığıyla bu anahtarı taşıyorsa true. Sadece okuma (GET) için. */
+export function hasReadKey(req: { headers: Headers }): boolean {
+  const want = process.env.CLAUDE_READ_KEY || "";
+  const got = req.headers.get("x-okuma-anahtari") || "";
+  if (want.length < 24 || !got) return false;
+  const a = createHash("sha256").update(want).digest();
+  const b = createHash("sha256").update(got).digest();
+  return timingSafeEqual(a, b);
+}
