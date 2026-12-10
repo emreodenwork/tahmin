@@ -66,8 +66,8 @@ export function safeEqual(a: string, b: string) {
 
 /** Claude'un okuma anahtarı: CLAUDE_READ_KEY tanımlıysa ve istek "x-okuma-anahtari" başlığıyla bu anahtarı taşıyorsa true. Sadece okuma (GET) için. */
 export function hasReadKey(req: { headers: Headers }): boolean {
-  const want = process.env.CLAUDE_READ_KEY || "";
-  const got = req.headers.get("x-okuma-anahtari") || "";
+  const want = (process.env.CLAUDE_READ_KEY || "").trim();
+  const got = (req.headers.get("x-okuma-anahtari") || "").trim();
   if (want.length < 24 || !got) return false;
   const a = createHash("sha256").update(want).digest();
   const b = createHash("sha256").update(got).digest();
