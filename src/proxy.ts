@@ -1,10 +1,13 @@
 // Giriş kapısı: üye ya da yönetici olmayan kimse siteye giremez. Kasa ve üye yönetimi sadece yöneticiye açık.
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE, RECHECK_MS, authEnabled, cookieOptions, decodeSession, encodeSession } from "@/lib/session";
+import { COOKIE, RECHECK_MS, authEnabled, cookieOptions, decodeSession, encodeSession, hasReadKey } from "@/lib/session";
 import { getMember } from "@/lib/members";
 
 const PUBLIC = ["/giris", "/api/auth/", "/api/cron/"];
 const ADMIN_ONLY = ["/kasa", "/api/kasa", "/admin", "/api/admin", "/api/durum"];
+
+/** Claude'un gizli anahtarla okuyabildiği adresler (sadece GET; üye girişi ve cihaz sınırına dokunmaz) */
+const READ_KEY_PATHS = ["/api/karne", "/api/matches", "/api/live", "/api/match", "/api/kasa", "/api/durum"];
 
 const starts = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : x + "/"));
 
@@ -21,6 +24,7 @@ export async function proxy(req: NextRequest) {
   if (!authEnabled()) return NextResponse.next();
   const p = req.nextUrl.pathname;
   if (starts(p, PUBLIC)) return NextResponse.next();
+  if (req.method === "GET" && starts(p, READ_KEY_PATHS) && hasReadKey(req)) return NextResponse.next();
 
   const s = decodeSession(req.cookies.get(COOKIE)?.value);
   if (!s) return deny(req);
