@@ -24,6 +24,8 @@ const LEAGUES: Record<string, string> = {
   "fra.1": "France",
   "tur.1": "Turkey",
   "ned.1": "Netherlands",
+  "ger.2": "Germany",
+  "ned.2": "Netherlands",
   "por.1": "Portugal",
 };
 
@@ -162,7 +164,7 @@ export const espn: Provider = {
 /** Ligin maç başı gol ortalaması (canlı modelin temel hızı) */
 export const LEAGUE_GOALS: Record<string, number> = {
   "tur.1": 2.8, "eng.1": 2.85, "esp.1": 2.6, "ita.1": 2.65, "ger.1": 3.1, "fra.1": 2.75,
-  "ned.1": 3.1, "por.1": 2.6, "uefa.champions": 3.0, "uefa.europa": 2.8, "uefa.europa.conf": 2.8,
+  "ned.1": 3.1, "ger.2": 3.0, "ned.2": 3.3, "por.1": 2.6, "uefa.champions": 3.0, "uefa.europa": 2.8, "uefa.europa.conf": 2.8,
 };
 
 interface EspnLiveEvent {

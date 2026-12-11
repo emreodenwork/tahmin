@@ -27,11 +27,35 @@ interface TsdbEvent {
 }
 
 /** Varsayılan ligler: 4339 Süper Lig, 4481 Avrupa Ligi, 5071 Konferans Ligi */
-const leagues = () =>
+const baseLeagues = () =>
   (process.env.THESPORTSDB_LEAGUES || "4339,4481,5071")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+/** Ek ligler (Hollanda Eerste Divisie, 2. Bundesliga): kimlikler ülke listesinden ada göre bulunur */
+const EXTRA = [
+  { country: "Netherlands", re: /eerste divisie/i },
+  { country: "Germany", re: /2\.? ?bundesliga/i },
+];
+let extraCache: { at: number; ids: string[] } | undefined;
+async function extraLeagues(): Promise<string[]> {
+  if (process.env.THESPORTSDB_EXTRA === "0") return [];
+  if (extraCache && Date.now() - extraCache.at < 6 * 3600_000) return extraCache.ids;
+  const ids: string[] = [];
+  for (const x of EXTRA) {
+    try {
+      const res = await queued(`search_all_leagues.php?c=${x.country}&s=Soccer`, 7 * 24 * 3600);
+      if (!res.ok) continue;
+      const j = (await res.json()) as { countries?: { idLeague?: string; strLeague?: string }[] | null };
+      const f = (j.countries ?? []).find((l) => l.idLeague && l.strLeague && x.re.test(l.strLeague));
+      if (f?.idLeague) ids.push(f.idLeague);
+    } catch {}
+  }
+  if (ids.length) extraCache = { at: Date.now(), ids };
+  return ids;
+}
+const leagues = async () => [...new Set([...baseLeagues(), ...(await extraLeagues())])];
 
 /** 2026-12-03 → "2026-2027" (sezon Temmuz'da başlar) */
 function seasonOf(date: string) {
@@ -122,7 +146,8 @@ export const theSportsDb: Provider = {
   async getMatches(date, tz) {
     // Yerel gün 10:00–24:00, Türkiye için UTC'de aynı güne düşüyor; tek gün yeterli
     const days = [date];
-    const paths = days.flatMap((d) => leagues().map((l) => `eventsday.php?d=${d}&l=${l}`));
+    const lgs = await leagues();
+    const paths = days.flatMap((d) => lgs.map((l) => `eventsday.php?d=${d}&l=${l}`));
     const results = await Promise.all(paths.map((p) => events(p, 300).catch(() => [] as TsdbEvent[])));
     return results
       .flat()
@@ -139,7 +164,7 @@ export const theSportsDb: Provider = {
     // Süper Lig her gün yüklenir: başka kaynaktan gelen maçlarda (ör. API-Football'daki
     // Türkiye Kupası) Süper Lig takımlarının formu takım adıyla eşleştirilir.
     const ALWAYS = "4339";
-    for (const l of leagues()) {
+    for (const l of await leagues()) {
       let round = 0;
       if (ids.has(l)) {
         const dayEvents = await events(`eventsday.php?d=${date}&l=${l}`, 300).catch(() => [] as TsdbEvent[]);
