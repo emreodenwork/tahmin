@@ -26,6 +26,15 @@ const LEAGUES: Record<string, string> = {
   "ned.1": "Netherlands",
   "ger.2": "Germany",
   "ned.2": "Netherlands",
+  // Ek ligler (11 Ara): ESPN'in bildiği ve maç istatistiği/skoru olan diğer ligler. Geçersiz kod sadece hata verir, atlanır.
+  "eng.2": "England", "eng.3": "England", "eng.4": "England", "esp.2": "Spain", "ita.2": "Italy",
+  "fra.2": "France", "ger.3": "Germany", "bel.1": "Belgium", "sco.1": "Scotland", "sco.2": "Scotland",
+  "tur.2": "Turkey", "gre.1": "Greece", "aut.1": "Austria", "sui.1": "Switzerland", "den.1": "Denmark",
+  "swe.1": "Sweden", "nor.1": "Norway", "pol.1": "Poland", "cze.1": "Czechia", "rou.1": "Romania",
+  "cro.1": "Croatia", "srb.1": "Serbia", "ukr.1": "Ukraine", "rus.1": "Russia", "por.2": "Portugal",
+  "bra.1": "Brazil", "arg.1": "Argentina", "usa.1": "USA", "mex.1": "Mexico", "col.1": "Colombia",
+  "chi.1": "Chile", "jpn.1": "Japan", "kor.1": "South Korea", "chn.1": "China", "aus.1": "Australia",
+  "sau.1": "Saudi Arabia",
   "por.1": "Portugal",
 };
 
@@ -143,6 +152,19 @@ export const espn: Provider = {
     if (!out.length && fail) throw new Error(`bağlanılamadı (${fail.reason instanceof Error ? fail.reason.message : fail.reason})`);
     return out.filter((m) => localDay(m.utcDate, tz) === date);
   },
+  async getRecentPool(date, today, opts) {
+    // ESPN'den gelen ve başka kaynağın (football-data / TheSportsDB) form vermediği liglerin son maçları.
+    // Lig başına tek istek (tarih aralığı), 6 saat önbellek.
+    const covered = new Set(["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "tur.1", "ned.1", "por.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"]);
+    const ids = [...new Set(today.filter((m) => m.source === "ESPN" && m.leagueId && !covered.has(m.leagueId)).map((m) => m.leagueId!))];
+    if (!ids.length) return { pool: [], notes: [] };
+    const days = Math.min(120, opts?.historyDays ?? 90);
+    const from = ymd(addDays(date, -days)), to = ymd(addDays(date, -1));
+    const rs = await Promise.allSettled(ids.map((lg) => board(lg, `${from}-${to}&limit=400`, 6 * 3600)));
+    const pool: Match[] = [];
+    for (const r of rs) if (r.status === "fulfilled") pool.push(...r.value.filter((m) => m.status === "FINISHED"));
+    return { pool, notes: [] };
+  },
   async getDetail(nativeId) {
     // nativeId = "<lig>:<etkinlik>"
     const i = nativeId.lastIndexOf(":");
@@ -164,7 +186,7 @@ export const espn: Provider = {
 /** Ligin maç başı gol ortalaması (canlı modelin temel hızı) */
 export const LEAGUE_GOALS: Record<string, number> = {
   "tur.1": 2.8, "eng.1": 2.85, "esp.1": 2.6, "ita.1": 2.65, "ger.1": 3.1, "fra.1": 2.75,
-  "ned.1": 3.1, "ger.2": 3.0, "ned.2": 3.3, "por.1": 2.6, "uefa.champions": 3.0, "uefa.europa": 2.8, "uefa.europa.conf": 2.8,
+  "ned.1": 3.1, "ger.2": 3.0, "ned.2": 3.3, "eng.2": 2.6, "eng.3": 2.6, "eng.4": 2.5, "esp.2": 2.3, "ita.2": 2.5, "fra.2": 2.4, "bel.1": 2.9, "sco.1": 2.7, "gre.1": 2.3, "aut.1": 3.1, "sui.1": 3.1, "den.1": 3.0, "swe.1": 3.0, "nor.1": 3.1, "bra.1": 2.5, "arg.1": 2.2, "usa.1": 3.0, "mex.1": 2.8, "jpn.1": 2.6, "kor.1": 2.6, "aus.1": 3.1, "sau.1": 3.0, "por.1": 2.6, "uefa.champions": 3.0, "uefa.europa": 2.8, "uefa.europa.conf": 2.8,
 };
 
 interface EspnLiveEvent {
