@@ -4,6 +4,7 @@ import { analyze, getMatchDetail, getMatches, loadPool, nameIndex, sortPicks, ty
 import { demo } from "./providers/demo";
 import { settledOutcome as ruleOutcome } from "./ruleOutcome";
 import { MARKET_LABEL, type Market } from "./model";
+import { isHidden } from "@/data/hiddenMatches";
 import { MANUAL_PICKS } from "@/data/manualPicks";
 import { readPicks, writePicks, storeEnabled } from "./store";
 import { MIN_PICK } from "./matchesClient";
@@ -105,7 +106,7 @@ export async function getKarne(tz: string, maxDays = 30): Promise<KarneResult> {
     for (const m of pool) {
       if (m.status !== "FINISHED" || localHour(m.utcDate, tz) < DAY_START_HOUR) continue;
       const d = localDay(m.utcDate, tz);
-      if (!dates.includes(d)) continue;
+      if (!dates.includes(d) || isHidden(d, m.home, m.away)) continue;
       if (!dayMatches.has(d)) dayMatches.set(d, []);
       const list = dayMatches.get(d)!;
       // Aynı maç iki kaynakta varsa bir kez say
