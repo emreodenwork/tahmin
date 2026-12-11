@@ -1,3 +1,4 @@
+import { isHidden } from "@/data/hiddenMatches";
 import type { Match, Provider } from "./types";
 import { DAY_START_HOUR, localDay, localHour } from "./dates";
 import { footballData } from "./providers/footballData";
@@ -66,6 +67,7 @@ export async function getMatches(date: string, tz: string): Promise<MatchesResul
     for (const m of s.value) {
       // Gece 00:00–10:00 arası maçlar güne dahil değil
       if (localHour(m.utcDate, tz) < DAY_START_HOUR) continue;
+      if (isHidden(date, m.home, m.away)) continue;
       const ks = dedupeKeys(m);
       if (ks.some((k) => seen.has(k))) continue;
       ks.forEach((k) => seen.add(k));

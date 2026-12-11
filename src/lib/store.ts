@@ -1,3 +1,4 @@
+import { isHidden } from "@/data/hiddenMatches";
 // Sunucu tarafı kalıcı kayıt: Upstash Redis (Vercel Marketplace, ücretsiz katman) REST API'si.
 // Ortam değişkenleri yoksa kayıt kapalıdır ve uygulama eskisi gibi çalışır.
 
@@ -54,7 +55,7 @@ export async function readPicks(date: string): Promise<StoredPick[]> {
   if (!storeEnabled()) return [];
   try {
     const raw = await cmd<string>(["GET", key(date)]);
-    return raw ? (JSON.parse(raw) as StoredPick[]) : [];
+    return raw ? (JSON.parse(raw) as StoredPick[]).filter((p) => !isHidden(date, p.home, p.away)) : [];
   } catch {
     return [];
   }
