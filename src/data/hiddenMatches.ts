@@ -3,7 +3,6 @@
  * Hem gunun listesinden hem kayitli onerilerden suzulur.
  */
 export const HIDDEN_MATCHES: { date: string; team: string }[] = [
-  { date: "2026-12-11", team: "magdeburg" },
 ];
 
 export function isHidden(date: string, home: string, away: string): boolean {
