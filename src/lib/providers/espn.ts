@@ -153,10 +153,9 @@ export const espn: Provider = {
     return out.filter((m) => localDay(m.utcDate, tz) === date);
   },
   async getRecentPool(date, today, opts) {
-    // ESPN'den gelen ve başka kaynağın (football-data / TheSportsDB) form vermediği liglerin son maçları.
-    // Lig başına tek istek (tarih aralığı), 6 saat önbellek.
-    const covered = new Set(["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "tur.1", "ned.1", "por.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"]);
-    const ids = [...new Set(today.filter((m) => m.source === "ESPN" && m.leagueId && !covered.has(m.leagueId)).map((m) => m.leagueId!))];
+    // Bugünkü ESPN maçlarının liglerinin son maçları (ESPN kimlikli maçlar yalnızca ESPN havuzuyla
+    // değerlendirilir; bu yüzden başka kaynak o ligi kapsıyor sayılmaz). Lig başına tek istek, 6 saat önbellek.
+    const ids = [...new Set(today.filter((m) => m.source === "ESPN" && m.leagueId).map((m) => m.leagueId!))];
     if (!ids.length) return { pool: [], notes: [] };
     const days = Math.min(120, opts?.historyDays ?? 90);
     const from = ymd(addDays(date, -days)), to = ymd(addDays(date, -1));
