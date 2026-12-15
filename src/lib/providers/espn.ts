@@ -130,7 +130,7 @@ function toMatch(lg: string, comp: string, e: EspnEvent): Match | null {
 }
 
 async function board(lg: string, dates: string, revalidate: number): Promise<Match[]> {
-  const res = await fetch(`${BASE}/${lg}/scoreboard?dates=${dates}`, { next: { revalidate } });
+  const res = await fetch(`${BASE}/${lg}/scoreboard?dates=${dates}`, { next: { revalidate }, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`ESPN ${lg} ${res.status}`);
   const j = (await res.json()) as EspnBoard;
   const comp = j.leagues?.[0]?.name ?? lg;

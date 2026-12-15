@@ -40,7 +40,7 @@ export default function Picks() {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!tick) setLoading(true);
-    fetch(`/api/highlights?date=${date}&tz=${encodeURIComponent(tz)}`)
+    fetch(`/api/highlights?date=${date}&tz=${encodeURIComponent(tz)}`, { signal: AbortSignal.timeout(75_000) })
       .then((r) => r.json())
       .then((j: HighlightsResult) => !cancelled && setHl(j))
       .catch(() => !cancelled && setHl({ picks: [], scanned: 0, evaluated: 0, notes: ["Öneriler yüklenemedi"] }))
@@ -103,7 +103,13 @@ export default function Picks() {
         <div className="empty">Maçlar taranıyor…</div>
       ) : list.length === 0 ? (
         <div className="empty">
-          {hl && hl.picks.length > 0 ? "Bugünün önerilen maçlarının hepsi bitti." : "Bu gün için değerlendirilebilecek maç yok."}
+          {hl && hl.picks.some((p) => p.rec.confidence >= MIN_PICK)
+            ? "Bugünün önerilen maçlarının hepsi bitti."
+            : hl && hl.evaluated > 0
+              ? "Bugün %75 güvenin üstünde öneri yok."
+              : hl && hl.scanned > 0
+                ? "Maçlar bulundu ama form verisi alınamadı. Bir dakika sonra sayfayı yenile."
+                : "Bu gün için değerlendirilebilecek maç yok."}
         </div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
