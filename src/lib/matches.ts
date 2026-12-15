@@ -195,19 +195,30 @@ export function sortPicks(picks: HighlightPick[]) {
 /** Aktif kaynaklardan geçmiş maç havuzunu toplar */
 export async function loadPool(date: string, today: Match[], demoMode: boolean, opts?: { historyDays?: number; always?: boolean }) {
   const providers = demoMode ? [demo] : PROVIDERS.filter((p) => p.enabled());
-  const results = await Promise.allSettled(
-    providers.map((p) => (p.getRecentPool ? p.getRecentPool(date, today, opts) : Promise.resolve({ pool: [], notes: [] }))),
-  );
   const pool: Match[] = [];
   const notes: string[] = [];
-  results.forEach((r, i) => {
-    if (r.status === "fulfilled") {
-      pool.push(...r.value.pool);
-      notes.push(...r.value.notes);
-    } else {
-      notes.push(`${providers[i].name}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
-    }
-  });
+  // Bir kaynak takılırsa diğerlerinin verisiyle devam et (işlev 60 sn'de ölüyor)
+  const DEADLINE = 50_000;
+  await Promise.all(
+    providers.map(async (p) => {
+      if (!p.getRecentPool) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const r = await Promise.race([
+          p.getRecentPool(date, today, opts),
+          new Promise<never>((_, rej) => {
+            timer = setTimeout(() => rej(new Error("zaman aşımı")), DEADLINE);
+          }),
+        ]);
+        pool.push(...r.pool);
+        notes.push(...r.notes);
+      } catch (e) {
+        notes.push(`${p.name}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
   return { pool, notes };
 }
 

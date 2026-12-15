@@ -53,6 +53,7 @@ async function get<T>(path: string, revalidate: number): Promise<T> {
     fetch(`${BASE}${path}`, {
       headers: { "X-Auth-Token": process.env.FOOTBALL_DATA_KEY! },
       next: { revalidate },
+      signal: AbortSignal.timeout(20_000),
     }),
   );
   if (!res.ok) throw new Error(`football-data.org ${res.status}`);

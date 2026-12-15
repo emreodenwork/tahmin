@@ -161,6 +161,11 @@ export const theSportsDb: Provider = {
     const ids = new Set(today.filter((m) => m.source === "TheSportsDB").map((m) => m.leagueId));
     const notes: string[] = [];
     const pool: Match[] = [];
+    // Sunucusuz işlev 60 sn'de öldürülüyor; istekler sıralı ve aralıklı olduğundan bütçeyi aşarsak
+    // eldeki haftalarla devam ederiz (en yeni haftalar önce çekilir, önbelleğe girenler sonraki sefere kalır).
+    const t0 = Date.now();
+    const BUDGET = 36_000;
+    let cut = false;
     // Süper Lig her gün yüklenir: başka kaynaktan gelen maçlarda (ör. API-Football'daki
     // Türkiye Kupası) Süper Lig takımlarının formu takım adıyla eşleştirilir.
     const ALWAYS = "4339";
@@ -177,6 +182,10 @@ export const theSportsDb: Provider = {
       }
       if (!round) continue;
       for (let r = round - 1; r >= Math.max(1, round - weeks); r--) {
+        if (Date.now() - t0 > BUDGET) {
+          cut = true;
+          break;
+        }
         try {
           // Bitmiş haftalar değişmez: son 2 hafta 1 gün, öncekiler 7 gün önbellekte
           const ev = await events(`eventsround.php?id=${l}&r=${r}&s=${season}`, r >= round - 2 ? 24 * 3600 : 7 * 24 * 3600);
@@ -193,6 +202,7 @@ export const theSportsDb: Provider = {
         }
       }
     }
+    if (cut) notes.push("TheSportsDB geçmiş verisinin bir kısmı süre sınırı yüzünden alınamadı; sayfayı yenileyince tamamlanır.");
     return { pool, notes };
   },
   async getDetail(id) {
