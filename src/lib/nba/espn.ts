@@ -12,6 +12,9 @@ export interface NbaGame {
   status: NbaStatus;
   home: string;
   away: string;
+  /** Tam takım adları (Nesine eşleştirmesi için) */
+  homeFull: string;
+  awayFull: string;
   homeId: string;
   awayId: string;
   homeLogo?: string;
@@ -68,6 +71,8 @@ function toGame(e: Ev): NbaGame | null {
     status,
     home: h.team.shortDisplayName ?? h.team.displayName,
     away: a.team.shortDisplayName ?? a.team.displayName,
+    homeFull: h.team.displayName,
+    awayFull: a.team.displayName,
     homeId: h.team.id,
     awayId: a.team.id,
     homeLogo: h.team.logo,

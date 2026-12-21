@@ -42,6 +42,7 @@ function Card({ r, rank, featured }: { r: NbaRow; rank: number; featured: boolea
       <div className="pc-rec">
         <span className="rec-label">{mTr[r.market]}</span>
         <span className="rchip big">{r.label}</span>
+        {r.odds != null && <span className="rchip ok">Nesine {r.odds.toFixed(2)}</span>}
         <Verdict r={r} />
       </div>
       {r.signals && r.signals.length > 0 && (
@@ -49,7 +50,7 @@ function Card({ r, rank, featured }: { r: NbaRow; rank: number; featured: boolea
           <span className="rec-label">Diğer sinyaller</span>
           {r.signals.map((s) => (
             <span key={s.label} className="rchip">
-              {s.label} %{s.confidence}
+              {s.label} %{s.confidence}{s.odds != null ? ` · ${s.odds.toFixed(2)}` : ""}
               {s.ok === true ? " ✓" : s.ok === false ? " ✗" : ""}
             </span>
           ))}

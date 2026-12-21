@@ -1,6 +1,7 @@
 import { addDays, localDay } from "../dates";
 import { cmd, getJSON, setJSON, storeEnabled } from "../store";
 import { getNbaGames, getNbaPool, nbaEnabled, type NbaGame } from "./espn";
+import { getNesineLines, nesineEnabled, type NesineLines } from "./nesine";
 import { analyze, buildRatings, settle, NBA_MIN_PICK, type NbaMarket, type NbaRec } from "./model";
 
 // NBA önerileri: futboldan ayrı saklanır (Redis nba:picks:{gün}), karnesi de ayrıdır.
@@ -17,12 +18,15 @@ export interface NbaStoredPick {
   market: NbaMarket;
   side: NbaRec["side"];
   line?: number;
+  team?: "home" | "away";
+  /** Nesine oranı (sadece yöneticiye gösterilir) */
+  odds?: number;
   label: string;
   confidence: number;
   ok?: boolean;
   score?: string;
   /** Aynı maçtaki diğer %75+ öneriler */
-  signals?: { market: NbaMarket; side: NbaRec["side"]; line?: number; label: string; confidence: number; ok?: boolean }[];
+  signals?: { market: NbaMarket; side: NbaRec["side"]; line?: number; team?: "home" | "away"; odds?: number; label: string; confidence: number; ok?: boolean }[];
 }
 
 export interface NbaRow extends NbaStoredPick {
@@ -90,15 +94,21 @@ export async function getNbaDay(date: string, tz: string): Promise<NbaDayResult>
   if (need.length && date >= NBA_TRACK_START) {
     try {
       const pool = await getNbaPool(date);
+      let nes = new Map<string, NesineLines>();
+      if (nesineEnabled()) {
+        try { nes = await getNesineLines(need); } catch (e) { notes.push(`Nesine baremleri alınamadı (${e instanceof Error ? e.message : e})`); }
+      }
+      const missing = need.filter((g) => !nes.has(g.id) && !started(g.utcDate)).length;
+      if (nes.size && missing) notes.push(`${missing} maçın baremi Nesine'de henüz açılmadı`);
       for (const g of need) {
         const rt = buildRatings(pool, Date.parse(g.utcDate));
-        const a = analyze(g, rt);
+        const a = analyze(g, rt, nes.get(g.id));
         if (!a || !a.recs.length) continue;
         const [main, ...rest] = a.recs;
         fresh.set(g.id, {
           gameId: g.id, home: g.home, away: g.away, utcDate: g.utcDate,
-          market: main.market, side: main.side, line: main.line, label: main.label, confidence: main.confidence,
-          signals: rest.map((r) => ({ market: r.market, side: r.side, line: r.line, label: r.label, confidence: r.confidence })),
+          market: main.market, side: main.side, line: main.line, team: main.team, odds: main.odds, label: main.label, confidence: main.confidence,
+          signals: rest.map((r) => ({ market: r.market, side: r.side, line: r.line, team: r.team, odds: r.odds, label: r.label, confidence: r.confidence })),
           expTotal: a.exp.total, expMargin: a.exp.margin,
         });
       }
@@ -186,3 +196,8 @@ export async function getNbaKarne(tz: string, days = 30): Promise<NbaKarneResult
 }
 
 export { NBA_MIN_PICK };
+
+/** Üyelere Nesine oranları gösterilmez */
+export function stripOdds<T extends { odds?: number; signals?: { odds?: number }[] }>(r: T): T {
+  return { ...r, odds: undefined, signals: r.signals?.map((s) => ({ ...s, odds: undefined })) };
+}
