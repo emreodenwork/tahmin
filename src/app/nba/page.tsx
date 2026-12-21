@@ -112,9 +112,9 @@ export default function Nba() {
       <div className="hero">
         <h1>NBA günün önerileri</h1>
         <p>
-          Son 60 günün sonuçlarından her takımın hücum ve savunma gücünü, iç saha avantajını ve arka arkaya
-          maç yorgunluğunu hesaplar. Maç sonucu, handikap ve toplam sayı alt/üst arasından sadece %75 ve üstü
-          güvenli olanları en güvenliden sıralar. Maçlar Türkiye saatiyle gece oynanır.
+          Son 45 günün sonuçlarından her takımın hücum ve savunma gücünü rakibe göre düzeltip hesaplar, iç saha
+          ve arka arkaya maç yorgunluğunu katar. Öneriler sadece Nesine'de açılmış gerçek baremlerden seçilir:
+          maç sonucu, handikap, toplam sayı ve takım sayısı alt/üst. %65 altı gösterilmez. Maçlar Türkiye saatiyle gece oynanır.
         </p>
       </div>
 
