@@ -1,12 +1,18 @@
 // NBA modeli: son 60 günün sonuçlarından rakibe göre düzeltilmiş hücum/savunma puanı, iç saha avantajı ve
 // arka arkaya maç yorgunluğu; varsa piyasa çizgisiyle karıştırılır. Marj ve toplam sayı normal dağılım sayılır.
 import type { NbaGame } from "./espn";
+import type { NesineLines } from "./nesine";
 
-export const NBA_MIN_PICK = 75;
+export const NBA_MIN_PICK = Number(process.env.NBA_MIN_PICK ?? 65);
 const HCA = 1.2; // takım başına iç saha avantajı (sayı)
 const B2B = 1.6; // dün de oynayan takımın sayı kaybı
 const SD_MARGIN = Math.sqrt(12.3 ** 2 + 3.5 ** 2);
 const SD_TOTAL = Math.sqrt(18 ** 2 + 4 ** 2);
+const SD_TEAM = Math.sqrt(11 ** 2 + 3 ** 2);
+/** Tek maçın modelden sapması bu kadar sayıyla sınırlanır (savunması güçlü rakibe karşı kötü gece gibi aykırı skorlar ortalamayı bozmasın) */
+const CLIP = 12;
+/** Nesine'de bu oranın altındaki seçenekler anlamsız sayılır */
+const MIN_ODDS = 1.1;
 
 export type NbaMarket = "ms" | "hcp" | "tot";
 export interface NbaRec {
@@ -14,6 +20,10 @@ export interface NbaRec {
   side: "home" | "away" | "over" | "under";
   /** hcp: seçilen takıma eklenen çizgi (−4.5 / +6.5); tot: toplam sayı çizgisi */
   line?: number;
+  /** Takım sayısı pazarı: hangi takımın sayısı (yoksa maç toplamı) */
+  team?: "home" | "away";
+  /** Nesine oranı */
+  odds?: number;
   label: string;
   confidence: number;
 }
@@ -59,11 +69,13 @@ export function buildRatings(pool: NbaGame[], asOf: number): Ratings {
   for (let it = 0; it < 12; it++) {
     const no = new Map<string, [number, number]>(), nd = new Map<string, [number, number]>();
     for (const o of obs) {
-      const e = o.y - L - o.s * HCA;
+      const oi = off.get(o.i) ?? 0, dj = def.get(o.j) ?? 0;
+      // Rakibin savunması ve iç saha düşüldükten sonra kalan sapma; aykırı geceler kırpılır
+      const r = Math.max(-CLIP, Math.min(CLIP, o.y - L - o.s * HCA - oi - dj));
       const a = no.get(o.i) ?? [0, 0];
-      no.set(o.i, [a[0] + o.w * (e - (def.get(o.j) ?? 0)), a[1] + o.w]);
+      no.set(o.i, [a[0] + o.w * (oi + r), a[1] + o.w]);
       const b = nd.get(o.j) ?? [0, 0];
-      nd.set(o.j, [b[0] + o.w * (e - (off.get(o.i) ?? 0)), b[1] + o.w]);
+      nd.set(o.j, [b[0] + o.w * (dj + r), b[1] + o.w]);
     }
     for (const [id, [s, ww]] of no) off.set(id, s / (ww + K));
     for (const [id, [s, ww]] of nd) def.set(id, s / (ww + K));
@@ -86,57 +98,56 @@ export function expected(g: NbaGame, r: Ratings) {
   return { home, away, margin, total };
 }
 
-export function analyze(g: NbaGame, r: Ratings): NbaAnalysis | null {
+interface Cand extends NbaRec { odds: number }
+
+/** Sadece Nesine'de açık olan barem çizgilerinden öneri üretir: her pazarda %75'i geçen en yüksek oranlı seçenek */
+export function analyze(g: NbaGame, r: Ratings, nes: NesineLines | undefined): NbaAnalysis | null {
   const exp = expected(g, r);
-  if (!exp) return null;
-  const recs: NbaRec[] = [];
-  const winHome = cdf(exp.margin / SD_MARGIN);
-  for (const side of ["home", "away"] as const) {
-    const p = side === "home" ? winHome : 1 - winHome;
-    const name = side === "home" ? g.home : g.away;
-    if (conf(p) >= NBA_MIN_PICK) recs.push({ market: "ms", side, label: `${name} kazanır`, confidence: conf(p) });
-    // Handikap: %75'i geçen EN SIKI çizgi (ör. "Lakers −4.5" ya da "Nets +9.5")
-    const m = side === "home" ? exp.margin : -exp.margin;
-    if (m < 0) continue; // handikap sadece modelin güçlü bulduğu takım için (iki tarafa birden çizgi verilmez)
-    for (let L = -15.5; L <= 15.5; L += 1) {
-      const pc = 1 - cdf((-L - m) / SD_MARGIN);
-      if (conf(pc) >= NBA_MIN_PICK) {
-        recs.push({ market: "hcp", side, line: L, label: `${name} ${L > 0 ? "+" : "−"}${Math.abs(L)} handikap`, confidence: conf(pc) });
-        break;
-      }
+  if (!exp || !nes) return null;
+  const cands: Cand[] = [];
+  const add = (c: Cand) => {
+    if (c.confidence >= NBA_MIN_PICK && c.odds >= MIN_ODDS) cands.push(c);
+  };
+  const pHome = cdf(exp.margin / SD_MARGIN);
+  if (nes.ms) {
+    add({ market: "ms", side: "home", label: `${g.home} kazanır`, confidence: conf(pHome), odds: nes.ms[0] });
+    add({ market: "ms", side: "away", label: `${g.away} kazanır`, confidence: conf(1 - pHome), odds: nes.ms[1] });
+  }
+  const sgn = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+  for (const h of nes.hcp) {
+    // Ev sahibi marj + çizgi > 0 ise ev tutar
+    const pc = 1 - cdf((-h.line - exp.margin) / SD_MARGIN);
+    add({ market: "hcp", side: "home", line: h.line, label: `${g.home} ${sgn(h.line)} handikap`, confidence: conf(pc), odds: h.home });
+    add({ market: "hcp", side: "away", line: -h.line, label: `${g.away} ${sgn(-h.line)} handikap`, confidence: conf(1 - pc), odds: h.away });
+  }
+  const tots = (list: NesineLines["tot"], mean: number, sd: number, team?: "home" | "away") => {
+    const nm = team ? `${team === "home" ? g.home : g.away} sayısı ` : "Toplam ";
+    for (const t of list) {
+      const po = 1 - cdf((t.line - mean) / sd);
+      add({ market: "tot", team, side: "over", line: t.line, label: `${nm}Üst ${t.line}`, confidence: conf(po), odds: t.over });
+      add({ market: "tot", team, side: "under", line: t.line, label: `${nm}Alt ${t.line}`, confidence: conf(1 - po), odds: t.under });
     }
+  };
+  tots(nes.tot, exp.total, SD_TOTAL);
+  tots(nes.homeTot, exp.home, SD_TEAM, "home");
+  tots(nes.awayTot, exp.away, SD_TEAM, "away");
+  // Her pazar grubunda (maç sonucu, handikap, toplam, ev takımı, deplasman takımı) %75'i geçen en yüksek oranlı seçenek
+  const group = (c: Cand) => (c.market === "tot" ? `tot:${c.team ?? ""}` : c.market);
+  const best = new Map<string, Cand>();
+  for (const c of cands) {
+    const b = best.get(group(c));
+    if (!b || c.odds > b.odds) best.set(group(c), c);
   }
-  // Toplam sayı: %75'i geçen en sıkı alt/üst çizgisi
-  for (let T = 260.5; T >= 180.5; T -= 1) {
-    const p = 1 - cdf((T - exp.total) / SD_TOTAL);
-    if (conf(p) >= NBA_MIN_PICK) {
-      recs.push({ market: "tot", side: "over", line: T, label: `Üst ${T} sayı`, confidence: conf(p) });
-      break;
-    }
-  }
-  for (let T = 180.5; T <= 260.5; T += 1) {
-    const p = cdf((T - exp.total) / SD_TOTAL);
-    if (conf(p) >= NBA_MIN_PICK) {
-      recs.push({ market: "tot", side: "under", line: T, label: `Alt ${T} sayı`, confidence: conf(p) });
-      break;
-    }
-  }
-  // Alt ve üst birlikte çıkarsa sadece çizgisi beklentiye yakın olanı tut
-  const tots = recs.filter((r) => r.market === "tot");
-  if (tots.length === 2) {
-    const drop = Math.abs(tots[0].line! - exp.total) < Math.abs(tots[1].line! - exp.total) ? tots[1] : tots[0];
-    recs.splice(recs.indexOf(drop), 1);
-  }
-  recs.sort((a, b) => b.confidence - a.confidence);
+  const recs = [...best.values()].sort((a, b) => b.confidence - a.confidence || b.odds - a.odds);
   return { exp, recs };
 }
 
 /** Biten maçta öneri tuttu mu (yarım çizgiler olduğu için beraberlik yok); bitmediyse null */
-export function settle(rec: Pick<NbaRec, "market" | "side" | "line">, g: Pick<NbaGame, "status" | "homeScore" | "awayScore">): boolean | null {
+export function settle(rec: Pick<NbaRec, "market" | "side" | "line" | "team">, g: Pick<NbaGame, "status" | "homeScore" | "awayScore">): boolean | null {
   if (g.status !== "FINISHED" || g.homeScore == null || g.awayScore == null) return null;
   const margin = g.homeScore - g.awayScore;
   if (rec.market === "ms") return rec.side === "home" ? margin > 0 : margin < 0;
   if (rec.market === "hcp") return (rec.side === "home" ? margin : -margin) + rec.line! > 0;
-  const total = g.homeScore + g.awayScore;
+  const total = rec.team === "home" ? g.homeScore : rec.team === "away" ? g.awayScore : g.homeScore + g.awayScore;
   return rec.side === "over" ? total > rec.line! : total < rec.line!;
 }

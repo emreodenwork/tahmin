@@ -42,6 +42,7 @@ function Card({ r, rank, featured }: { r: NbaRow; rank: number; featured: boolea
       <div className="pc-rec">
         <span className="rec-label">{mTr[r.market]}</span>
         <span className="rchip big">{r.label}</span>
+        {r.odds != null && <span className="rchip ok">Nesine {r.odds.toFixed(2)}</span>}
         <Verdict r={r} />
       </div>
       {r.signals && r.signals.length > 0 && (
@@ -49,7 +50,7 @@ function Card({ r, rank, featured }: { r: NbaRow; rank: number; featured: boolea
           <span className="rec-label">Diğer sinyaller</span>
           {r.signals.map((s) => (
             <span key={s.label} className="rchip">
-              {s.label} %{s.confidence}
+              {s.label} %{s.confidence}{s.odds != null ? ` · ${s.odds.toFixed(2)}` : ""}
               {s.ok === true ? " ✓" : s.ok === false ? " ✗" : ""}
             </span>
           ))}
@@ -111,9 +112,9 @@ export default function Nba() {
       <div className="hero">
         <h1>NBA günün önerileri</h1>
         <p>
-          Son 60 günün sonuçlarından her takımın hücum ve savunma gücünü, iç saha avantajını ve arka arkaya
-          maç yorgunluğunu hesaplar. Maç sonucu, handikap ve toplam sayı alt/üst arasından sadece %75 ve üstü
-          güvenli olanları en güvenliden sıralar. Maçlar Türkiye saatiyle gece oynanır.
+          Son 45 günün sonuçlarından her takımın hücum ve savunma gücünü rakibe göre düzeltip hesaplar, iç saha
+          ve arka arkaya maç yorgunluğunu katar. Öneriler sadece Nesine'de açılmış gerçek baremlerden seçilir:
+          maç sonucu, handikap, toplam sayı ve takım sayısı alt/üst. %65 altı gösterilmez. Maçlar Türkiye saatiyle gece oynanır.
         </p>
       </div>
 
@@ -128,7 +129,7 @@ export default function Nba() {
       {loading && !data ? (
         <div className="empty">NBA maçları taranıyor…</div>
       ) : rows.length === 0 ? (
-        <div className="empty">{data && data.games > 0 ? "Bu gün %75 güvenin üstünde NBA önerisi yok." : "Bu gün NBA maçı yok."}</div>
+        <div className="empty">{data && data.games > 0 ? "Bu gün %65 güvenin üstünde NBA önerisi yok." : "Bu gün NBA maçı yok."}</div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
           {rows.map((r, i) => <Card key={r.gameId} r={r} rank={i + 1} featured={i < 2} />)}
