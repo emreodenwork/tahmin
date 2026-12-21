@@ -3,7 +3,7 @@
 import type { NbaGame } from "./espn";
 import type { NesineLines } from "./nesine";
 
-export const NBA_MIN_PICK = Number(process.env.NBA_MIN_PICK ?? 75);
+export const NBA_MIN_PICK = Number(process.env.NBA_MIN_PICK ?? 65);
 const HCA = 1.2; // takım başına iç saha avantajı (sayı)
 const B2B = 1.6; // dün de oynayan takımın sayı kaybı
 const SD_MARGIN = Math.sqrt(12.3 ** 2 + 3.5 ** 2);

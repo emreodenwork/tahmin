@@ -129,7 +129,7 @@ export default function Nba() {
       {loading && !data ? (
         <div className="empty">NBA maçları taranıyor…</div>
       ) : rows.length === 0 ? (
-        <div className="empty">{data && data.games > 0 ? "Bu gün %75 güvenin üstünde NBA önerisi yok." : "Bu gün NBA maçı yok."}</div>
+        <div className="empty">{data && data.games > 0 ? "Bu gün %65 güvenin üstünde NBA önerisi yok." : "Bu gün NBA maçı yok."}</div>
       ) : (
         <div className={`plist ${loading ? "dim" : ""}`}>
           {rows.map((r, i) => <Card key={r.gameId} r={r} rank={i + 1} featured={i < 2} />)}
