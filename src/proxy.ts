@@ -7,7 +7,7 @@ const PUBLIC = ["/giris", "/api/auth/", "/api/cron/"];
 const ADMIN_ONLY = ["/kasa", "/api/kasa", "/admin", "/api/admin", "/api/durum"];
 
 /** Claude'un gizli anahtarla okuyabildiği adresler (sadece GET; üye girişi ve cihaz sınırına dokunmaz) */
-const READ_KEY_PATHS = ["/api/karne", "/api/matches", "/api/live", "/api/match", "/api/kasa", "/api/durum"];
+const READ_KEY_PATHS = ["/api/karne", "/api/matches", "/api/live", "/api/nba", "/api/match", "/api/kasa", "/api/durum"];
 
 const starts = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : x + "/"));
 
