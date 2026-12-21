@@ -32,8 +32,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             {(!gate || s) && (
               <nav>
-                <Link href="/">Öneriler</Link>
+                <Link href="/">Futbol</Link>
                 <Link href="/canli">Canlı</Link>
+                <Link href="/nba">NBA</Link>
                 <Link href="/karne">Karne</Link>
                 {admin && <Link href="/kasa">Kasa</Link>}
                 {gate && admin && <Link href="/admin">Üyeler</Link>}
